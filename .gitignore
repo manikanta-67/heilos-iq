@@ -1,0 +1,33 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js build output and generated route declarations
+/.next/
+/out/
+/build/
+/next-env.d.ts
+
+# Test and tooling output
+/coverage/
+/.turbo/
+*.tsbuildinfo
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Environment files (never commit local secrets)
+.env*
+!.env.example
+
+# Hosting and local tooling
+.vercel/
+.DS_Store
+
+# Playwright browser test output
+/playwright-report/
+/test-results/

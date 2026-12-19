@@ -1,0 +1,60 @@
+
+### verify-config
+Application configuration check passed: 43 required files, modular size budgets, strict TS config, 43 browser scenarios and integrated API/backend presence.
+
+### verify-backend-contract
+Backend/live-schema contract passed: 13 route contracts, 15 live and additive tables, tenant-scoped Hindsight, idempotent RPCs, private outbox/rate limits, audit triggers and security boundaries.
+
+### verify-firewall
+Firewall verification passed: 38 defensive controls verified statically. External WAF activation and penetration testing are NOT performed by this script.
+
+### verify-source
+Scanned 82 source files under app/, components/, lib/, e2e/ and root-level proxy.ts.
+TypeScript/TSX syntax diagnostics: 0
+Unresolved local imports: 0
+Missing named exports: 0
+Empty event handlers: 0
+Button controls inspected: 182
+Button accessibility/action issues: 0
+Source syntax, local imports and button action/type checks passed. This is not a semantic TypeScript typecheck.
+
+### verify-interactions
+Interactive source scan: 37 TS/TSX files, 310 event handlers, 182 buttons, 81 native form fields, 15 forms, 3 anchors.
+Accessible names: 182/182 buttons, 81/81 form fields; submit handlers: 15/15 forms.
+Interaction defects: 0
+No empty/no-op event callbacks, unnamed buttons or unlabeled native form fields detected; no placeholder or unsafe anchor targets found.
+
+### verify-assets
+Public asset audit: 3 root-relative asset references checked.
+All referenced root-relative public assets exist.
+
+### verify-accessibility
+Accessibility verification passed: 34 light/dark text contrast pairs (minimum 4.57:1), keyboard-managed mobile drawer, readable typography layer and 44px coarse-pointer targets.
+
+### verify-css-syntax
+PostCSS syntax check passed: 9 stylesheet files, 2171 rules and 7152 declarations parsed; local imports resolve.
+
+### verify-css-audit
+CSS audit passed across 9 files: 75 custom properties declared, 53 referenced, no undefined variables, balanced braces.
+
+### test-business-domain
+Business-logic tests passed: SLA timing/escalation engine, workspace data-health diagnostics, secure JSON snapshot import validation/canonicalisation, approval-state round trips and unknown-field stripping, reasoned conflict review transitions, shared metrics, data-derived activity series, owner workload, evidence-source coverage, date parsing, date-aware deadlines, deadline validation (including overdue-edit rules), terminal spelling/statuses, review-queue reconciliation, legacy edit states, proof ladder, customer reconciliation, assistant conflict filtering, audit actor normalization, atomic customer rename cascades (including display-name casing changes), canonical customer reference validation, restored-snapshot orphan filtering, collision-resistant local ID generation, record/commitment upserts, identity collision prevention, closure/reopen proof reset rules, bounded inbox and assistant history (including JSON escape expansion, prototype-key defense and allowed attachment metadata), explainable continuity signal scoring and navigation targets, typed workflow policy validation/simulation/dry-run outcomes, and validation, source-linked continuity briefs (including explicit unknowns, exact customer isolation, overdue commitments, active conflicts and evidence-backed outcomes), controlled three-arm Hindsight retrieval coverage benchmarking with provenance and missing-result handling, audit-event validation/deduplication and CSV formula neutralization.
+
+### test-upstream-response-bounds
+Upstream response boundary tests passed: normal, empty, declared oversize, streamed oversize cancellation, invalid UTF-8 and invalid limits.
+
+### test-security-policies
+Security policy tests passed: 15 Hindsight egress cases, 7 trusted client-IP cases and 7 CSP cases.
+
+### test-api-validation
+API input validation tests passed: 39 cases covering optional contacts, malformed JSON types, enum defaults, and timezone bounds.
+
+### test-idempotency-worker-policy
+Idempotency and worker-policy tests passed: 10 scoped-key cases and 18 failure/retry classification cases.
+
+### test-hindsight-content
+Hindsight content-safety tests passed: 10 cases covering untrusted prompt text, JSON quoting, evidence rules and field bounds.
+
+### typecheck-domain
+
+ALL_LOCAL_CHECKS_COMPLETED

@@ -1,0 +1,51 @@
+name: RecallIQ Hindsight memory worker
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recalliq-hindsight-memory-worker
+  cancel-in-progress: false
+
+jobs:
+  deliver-memory:
+    # Explicit opt-in prevents scheduled calls until the hosting URL, Hindsight
+    # configuration, database migration and worker token have been verified.
+    if: ${{ vars.RECALLIQ_HINDSIGHT_WORKER_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate deployment URL and private worker token
+        env:
+          RECALLIQ_BASE_URL: ${{ vars.RECALLIQ_BASE_URL }}
+          MEMORY_WORKER_TOKEN: ${{ secrets.MEMORY_WORKER_TOKEN }}
+        run: |
+          node <<'NODE'
+          const urlValue = process.env.RECALLIQ_BASE_URL || ''
+          const token = process.env.MEMORY_WORKER_TOKEN || ''
+          let url
+          try { url = new URL(urlValue) } catch { throw new Error('Set the RECALLIQ_BASE_URL Actions variable to the deployed HTTPS origin.') }
+          if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+            throw new Error('RECALLIQ_BASE_URL must be an HTTPS origin without credentials, path, query or fragment.')
+          }
+          if (Buffer.byteLength(token, 'utf8') < 32) {
+            throw new Error('Set the MEMORY_WORKER_TOKEN Actions secret to the same private token configured on the server (at least 32 bytes).')
+          }
+          NODE
+
+      - name: Process one queued Hindsight retention operation
+        env:
+          RECALLIQ_BASE_URL: ${{ vars.RECALLIQ_BASE_URL }}
+          MEMORY_WORKER_TOKEN: ${{ secrets.MEMORY_WORKER_TOKEN }}
+        run: |
+          curl --fail --silent --show-error --max-time 40 \
+            --request POST \
+            --header "Authorization: Bearer ${MEMORY_WORKER_TOKEN}" \
+            --header 'Content-Type: application/json' \
+            --data '{}' \
+            "${RECALLIQ_BASE_URL%/}/api/internal/hindsight-worker"

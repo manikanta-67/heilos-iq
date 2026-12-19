@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '../styles/foundation.css';
+@import '../styles/shell.css';
+@import '../styles/workspace-ui.css';
+@import '../styles/operations.css';
+@import '../styles/intelligence.css';
+@import '../styles/cloud.css';
+@import '../styles/responsive-refinements.css';
+@import '../styles/accessibility-quality.css';

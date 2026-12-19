@@ -1,0 +1,65 @@
+name: HEILOS IQ quality gate
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heilos-iq-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Install, typecheck and build frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the pinned pnpm release
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+          run_install: false
+
+      - name: Install dependencies and generate a fresh lockfile
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Upload the generated lockfile for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heilos-iq-pnpm-lockfile
+          path: pnpm-lock.yaml
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Install Chromium for browser verification
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run the complete quality gate
+        run: pnpm check:frontend
+
+      - name: Upload browser test report and failure traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heilos-iq-browser-test-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

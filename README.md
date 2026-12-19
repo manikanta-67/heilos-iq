@@ -1,4 +1,4 @@
-# HEILOS RecallIQ — repaired source package
+# HEILOSIQ (HEILOS RecallIQ)
 
 **Product:** Evidence-backed customer continuity workspace  
 **Source archive label:** HEILOS RecallIQ 2.0 Alpha 9  
@@ -6,7 +6,19 @@
 **Frontend:** Existing dashboard, branding, workspace components and visual design retained  
 **Release posture:** Gemini GenerateContent is wired server-side; provider credentials, Supabase schema rollout, worker scheduling activation, build and live acceptance tests remain external release gates.
 
-HEILOS RecallIQ is a customer-support continuity workspace. This repair keeps the existing Next.js application and design, and connects the existing assistant panel to a server-side live route. The implementation continues to use the existing RecallIQ database model (`organisations`, `organisation_members`, `customers`, `conversations`, `tickets`, `messages`, `customer_memory_banks`, `memory_operations` and `audit_events`) rather than creating a parallel schema.
+HEILOSIQ is a customer-support continuity workspace for evidence-backed customer context, support workflows and operational intelligence. The existing Next.js application and design use the RecallIQ database model (`organisations`, `organisation_members`, `customers`, `conversations`, `tickets`, `messages`, `customer_memory_banks`, `memory_operations` and `audit_events`) rather than creating a parallel schema.
+
+## Technologies and integrations
+
+- Next.js 16, React 19 and TypeScript for the web application and server routes.
+- Tailwind CSS 4 and existing React components for the interface.
+- Supabase Auth and Postgres for authentication and application data.
+- Google Gemini GenerateContent for server-side assistant responses.
+- Optional Hindsight customer-memory recall and retention; disabled by default and dependent on external service configuration and database setup.
+
+## Hindsight reference
+
+[Hindsight](https://github.com/vectorize-io/hindsight) is an open-source memory system referenced as a memory-layer technology for HEILOSIQ. This project includes optional server-side connector and worker code, but the live Hindsight path is not enabled by default and is not certified as operational without the external credentials, schema rollout and scheduler described below.
 
 ## What was repaired
 
@@ -65,6 +77,35 @@ pnpm dev
 Open `http://localhost:3000`. In **Settings → Integrations**, create/sign into a Supabase account and confirm the cloud readiness status. The assistant then detects the session and offers organisation, customer and case selectors.
 
 The `check:local`, `typecheck`, and `build` commands are separate gates. Passing static checks does not mean the production build or live services have passed.
+
+## macOS and Linux setup
+
+From the project root, install the pinned package manager, copy the safe environment template, and install dependencies:
+
+```sh
+corepack enable
+corepack prepare pnpm@12.26.0 --activate
+cp .env.example .env.local
+pnpm install
+```
+
+Add your own values to `.env.local` as described below, then start the application:
+
+```sh
+pnpm dev
+```
+
+Open `http://localhost:3000`. The local demo experience is available without a signed-in Supabase session. Live assistant and cloud features require the relevant server-side credentials and configured Supabase project. For checks, run `pnpm check:local`, `pnpm typecheck`, and `pnpm build` separately.
+
+## Project structure
+
+- `app/` — Next.js pages, layout, styles and API routes.
+- `components/` — dashboard, assistant and workspace UI.
+- `lib/` — domain logic, provider clients, Supabase helpers and server policies.
+- `public/` and `styles/` — branded assets and application styles.
+- `docs/` — architecture, API, deployment and integration notes.
+- `scripts/` and `e2e/` — local verification scripts and browser tests.
+- `supabase/` — security tests and migration SQL, including migrations held pending review.
 
 ## Environment variables and secret handling
 
@@ -130,8 +171,8 @@ The worker claims one item per request. A message is labelled queued when it is 
 
 ## Verification status and limitations
 
-This repair could not install dependencies in the current execution environment because the package registry returned a DNS/network resolution failure. Therefore the following have **not** been represented as passed: a complete dependency install, full Next.js typecheck, production build, Playwright browser suite, Gemini live request, Supabase Auth/database connectivity, Hindsight retain/recall round-trip, pending migration application or external WAF/penetration testing.
+The locked dependency install (`pnpm install --frozen-lockfile`) and `pnpm check:local` completed successfully for this repository update. A production build is still blocked: the default Turbopack build reports a Tailwind `@custom-variant dark` error, while the webpack build compiles but reports TypeScript errors in API routes, components and Playwright configuration. The full typecheck and production build are therefore **not** represented as passed.
 
-The included source-level and local policy checks should be run after `pnpm install`. The Gemini smoke test can be run locally when your `.env.local` contains credentials. Supabase and Hindsight still require a configured isolated project and live provider credentials. The release is **not certified production-ready** until those gates pass.
+The Playwright browser suite, Gemini live request, Supabase Auth/database connectivity, Hindsight retain/recall round-trip, pending migration application and external WAF/penetration testing have not been run. The Gemini smoke test can be run locally when `.env.local` contains credentials. Supabase and Hindsight still require a configured isolated project and live provider credentials. The release is **not certified production-ready** until those gates pass.
 
 See `VERIFICATION-REPORT.md`, `TESTING_REPORT.md`, `BLOCKING-SUPABASE-SCHEMA-MISMATCH.md`, `SECURITY.md`, `docs/DEPLOYMENT.md`, and `docs/HINDSIGHT-INTEGRATION.md` for the detailed security and release notes.

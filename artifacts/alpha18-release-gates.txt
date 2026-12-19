@@ -1,0 +1,45 @@
+HEILOS RecallIQ Alpha 18 — release-gate observations
+Date: 2026-12-20
+
+Local verification: npm run check:local — PASS (17 checks).
+
+Full application TypeScript check:
+$ npm run typecheck
+
+> heilos-recalliq@2.0.0-alpha.18 typecheck
+> next typegen && tsc --noEmit --incremental false
+
+sh: 1: next: not found
+exit_code=127
+
+Production build:
+$ npm run build
+
+> heilos-recalliq@2.0.0-alpha.18 build
+> next build
+
+sh: 1: next: not found
+exit_code=127
+
+Playwright end-to-end command:
+$ npm run test:e2e
+
+> heilos-recalliq@2.0.0-alpha.18 test:e2e
+> playwright test
+
+error: unknown command 'test'
+exit_code=1
+
+Dependency audit:
+$ npm audit --omit=dev
+npm error code ENOLOCK
+npm error audit This command requires an existing lockfile.
+npm error audit Try creating one first with: npm i --package-lock-only
+npm error audit Original error: loadVirtual requires existing shrinkwrap file
+npm error A complete log of this run can be found in: /home/oai/.npm/_logs/2026-12-19T19_32_02_321Z-debug-0.log
+exit_code=1
+
+Environment inventory:
+node_modules=absent
+pnpm-lock.yaml=absent
+package-lock.json=absent

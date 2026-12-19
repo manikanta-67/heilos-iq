@@ -1,0 +1,295 @@
+/*
+ * HEILOS RecallIQ accessibility and responsive-quality layer.
+ * Imported after the product styles so that density and interaction targets
+ * stay consistent across every workspace without duplicating component CSS.
+ */
+
+:root {
+  --text-body: 14px;
+  --text-caption: 12px;
+  --text-micro: 11px;
+  --control-height: 40px;
+  --touch-target: 44px;
+}
+
+html {
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-size: var(--text-body);
+  line-height: 1.55;
+  overflow-x: clip;
+}
+
+.app-shell,
+.main-column,
+.page-content,
+.module-workspace,
+.workspace-card,
+.panel,
+.depth-panel,
+.metric-card,
+.workspace-columns > *,
+.overview-columns > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Bring captions, metadata and dense controls to a consistently readable size. */
+.app-shell :where(small) {
+  font-size: max(var(--text-caption), 0.75em) !important;
+  line-height: 1.45;
+}
+
+.app-shell :where(
+  .nav-label,
+  .nav-badge,
+  .workspace-copy span,
+  .profile-copy span,
+  .storage-note,
+  .storage-note-copy small,
+  .breadcrumbs,
+  .global-search,
+  .notification-popover strong,
+  .notification-popover p,
+  .eyebrow,
+  .eyebrow-small,
+  .metric-top,
+  .metric-foot,
+  .panel-description,
+  .chart-legend,
+  .chart-total,
+  .chart-y-labels,
+  .chart-x-labels,
+  .proof-summary,
+  .proof-rows,
+  .page-footer,
+  .activity-detail,
+  .workspace-section-title p,
+  .workspace-link,
+  .workspace-metric > div,
+  .workspace-metric > small,
+  .workspace-status,
+  .workspace-table th,
+  .workspace-table td,
+  .workspace-note,
+  .workspace-filter,
+  .workspace-primary,
+  .workspace-secondary,
+  .timeline-entry,
+  .customer-health-copy,
+  .customer-directory,
+  .inbox-item,
+  .thread-message,
+  .context-detail,
+  .graph-node,
+  .graph-legend,
+  .graph-filters,
+  .graph-zoom-control,
+  .proof-step,
+  .evidence-row,
+  .comparison-table,
+  .conflict-item,
+  .conflict-summary,
+  .source-comparison,
+  .workspace-badge,
+  .copilot-heading,
+  .copilot-answer,
+  .source-chips,
+  .suggestion-grid,
+  .memory-impact-count,
+  .memory-impact-summary,
+  .memory-impact-fact,
+  .memory-impact-boundary,
+  .memory-provider-evidence,
+  .memory-impact-meta,
+  .hindsight-connection-card,
+  .hindsight-metric-card,
+  .hindsight-notice,
+  .hindsight-scenario-step,
+  .hindsight-memory-item,
+  .hindsight-operation-row,
+  .continuity-brief-summary,
+  .continuity-brief-item,
+  .workflow-rule-main,
+  .workflow-rule-detail,
+  .workflow-match,
+  .workflow-notice,
+  .workflow-method-steps,
+  .signal-item,
+  .signal-detail,
+  .cloud-panel,
+  .cloud-customer-row,
+  .cloud-active-case,
+  .cloud-memory-results,
+  .assistant-heading-copy,
+  .assistant-context,
+  .message-content,
+  .suggestion-list,
+  .thinking-indicator,
+  .assistant-error,
+  .assistant-disclaimer,
+  .voice-overline,
+  .voice-stage,
+  .voice-privacy
+) {
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+.app-shell :where(.nav-item) {
+  min-height: 42px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.app-shell :where(.workspace-primary, .workspace-secondary, .range-button, .filter-button, .select-button, .notification-action) {
+  min-height: var(--control-height);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.app-shell :where(.status-pill, .workspace-status, .workspace-badge, .workflow-priority) {
+  min-height: 24px;
+  padding-block: 4px;
+  font-size: var(--text-micro);
+  line-height: 1.25;
+}
+
+.app-shell :where(.workspace-table th, table th) {
+  font-size: var(--text-micro);
+  line-height: 1.4;
+}
+
+.app-shell :where(.workspace-table td, table td) {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app-shell :where(.chart-x-labels, .chart-y-labels, .chart-legend, .proof-chart-label, .proof-chart-caption) {
+  font-size: var(--text-micro);
+}
+
+.app-shell :where(.panel-description, .workspace-note, .page-intro > div > p, .module-header > p) {
+  max-width: 75ch;
+  line-height: 1.65;
+}
+
+.app-shell :where(input, select, textarea) {
+  min-height: 40px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.app-shell textarea { min-height: 96px; }
+
+.app-shell :where(button, a[href]) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell :where(button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a[href]:focus-visible, [role='button']:focus-visible) {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--card);
+}
+
+.app-shell :where(.workspace-table-wrap, .table-wrap, .comparison-table) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.app-shell :where(.workspace-search input, .inbox-search input, .graph-search input) {
+  min-width: 0;
+  font-size: 14px;
+}
+
+.app-shell :where(.workspace-toolbar, .module-header-actions, .ledger-filter-row, .analytics-toolbar) {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* A closed mobile drawer must not leave off-screen links in the tab sequence. */
+@media (max-width: 780px) {
+  .sidebar {
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform .2s ease, visibility 0s linear .2s;
+  }
+
+  .sidebar.sidebar-open {
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  .sidebar-close,
+  .mobile-menu,
+  .top-icon,
+  .theme-trigger {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .environment-pill { display: none; }
+  .topbar { min-width: 0; gap: 8px; }
+  .topbar-actions { min-width: 0; flex: 0 0 auto; gap: 4px; }
+  .breadcrumbs { min-width: 0; flex: 1 1 auto; }
+  .page-content { min-width: 0; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-table-wrap, .table-wrap { margin-inline: -2px; }
+}
+
+@media (max-width: 520px) {
+  .topbar { padding-inline: 8px; }
+  .topbar-brand-icon { display: none; }
+  .breadcrumbs { max-width: none; overflow: hidden; }
+  .breadcrumbs > span,
+  .breadcrumbs > svg { display: none; }
+  .breadcrumbs strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-actions { gap: 2px; }
+  .top-profile { border-left: 0; padding-left: 2px; }
+  .page-content { padding-inline: 12px; }
+  .page-intro h1 { font-size: clamp(25px, 7vw, 32px); }
+  .metric-card { min-width: 0; }
+  .metric-top { align-items: flex-start; gap: 6px; font-size: 12px; }
+  .metric-foot { flex-wrap: wrap; font-size: 11px; }
+  .signal-action { min-height: 40px; font-size: 12px; }
+  .chart-legend { flex-wrap: wrap; font-size: 11px; }
+  .chart-total { font-size: 11px; }
+  .panel, .workspace-card, .depth-panel { min-width: 0; }
+  .comparison-table { min-width: 520px; }
+}
+
+@media (max-width: 360px) {
+  .topbar { gap: 4px; }
+  .topbar-actions { gap: 0; }
+  .topbar-actions .notice-wrap:first-of-type { display: none; }
+  .top-profile .profile-avatar { width: 28px; height: 28px; }
+  .page-content { padding-inline: 9px; }
+  .metric-card { padding: 10px; }
+  .metric-card > strong { font-size: 24px; }
+  .signal-strip { gap: 7px; }
+  .signal-copy { min-width: 0; flex: 1 1 calc(100% - 46px); }
+}
+
+@media (pointer: coarse) {
+  .app-shell :where(.nav-item, .workspace-primary, .workspace-secondary, .range-button, .filter-button, .select-button, .notification-action) {
+    min-height: var(--touch-target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar.sidebar-open,
+  .skip-link,
+  .app-shell * {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
