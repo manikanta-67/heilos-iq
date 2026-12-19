@@ -1,0 +1,38 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "plugins": [],
+    "baseUrl": "."
+  },
+  "include": [
+    "lib/demo-data.ts",
+    "lib/commitment-logic.ts",
+    "lib/commitment-approval.ts",
+    "lib/case-workflow.ts",
+    "lib/metrics.ts",
+    "lib/continuity-graph.ts",
+    "lib/continuity-engine.ts",
+    "lib/contradiction-review.ts",
+    "lib/memory-impact.ts",
+    "lib/hindsight-demo-scope.ts",
+    "lib/analytics.ts",
+    "lib/csv.ts",
+    "lib/demo-assistant.ts",
+    "lib/audit.ts",
+    "lib/workspace-transactions.ts",
+    "lib/identifiers.ts",
+    "lib/inbox-history.ts",
+    "lib/chat-history.ts",
+    "lib/sla-engine.ts",
+    "lib/workspace-health.ts",
+    "lib/workspace-import.ts",
+    "lib/operational-signals.ts",
+    "lib/workflow-studio.ts",
+    "lib/response-grounding.ts"
+  ],
+  "exclude": ["node_modules", "lib/server"]
+}
