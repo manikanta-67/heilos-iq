@@ -40,7 +40,7 @@ jobs:
 
       - name: Upload the generated lockfile for review
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: heilos-iq-pnpm-lockfile
           path: pnpm-lock.yaml
@@ -55,7 +55,7 @@ jobs:
 
       - name: Upload browser test report and failure traces
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: heilos-iq-browser-test-report
           path: |
