@@ -30,7 +30,7 @@ jobs:
           node-version: 22
 
       - name: Install the pinned pnpm release
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 12.26.0
           run_install: false
