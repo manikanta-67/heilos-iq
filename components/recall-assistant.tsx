@@ -41,7 +41,7 @@ const initialMessage: ChatMessage = {
 }
 const allowedFileTypes = new Set(['application/pdf', 'text/csv', 'text/plain', 'image/png', 'image/jpeg', 'image/webp'])
 const maximumFileSize = MAX_CHAT_ATTACHMENT_SIZE
-const CHAT_STORAGE_KEY = 'heilos-iq-assistant-history-v1'
+const CHAT_STORAGE_KEY = 'heilos-iq-assistant-history-v1'\nconst API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://heilos-iq-3cdq.onrender.com').replace(/\\/+$/, '')
 
 type AssistantMode = 'checking' | 'live' | 'demo' | 'unavailable'
 type CloudOrganization = { id: string; name: string; role: string }
@@ -50,7 +50,7 @@ type CloudCase = { ticketId: string; conversationId: string; ticketRef: string; 
 type ApiData = Record<string, unknown>
 
 async function assistantApiRequest(path: string, init: RequestInit = {}): Promise<ApiData> {
-  const response = await fetch(path, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: 'same-origin',
     cache: 'no-store',
