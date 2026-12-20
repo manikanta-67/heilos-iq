@@ -7,8 +7,6 @@ import { HINDSIGHT_DEMO_CASE_ID, HINDSIGHT_DEMO_CUSTOMER, HINDSIGHT_DEMO_DOCUMEN
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-// Public preview mode uses only a fixed fictional fixture. User prompts go to
-// Gemini for the answer but are never retained in Hindsight.
 let windowStartedAt = 0
 let requestCount = 0
 let seedPromise: Promise<void> | null = null
@@ -24,6 +22,10 @@ function allowDemoRequest() {
   if (requestCount >= MAX_REQUESTS_PER_WINDOW) return false
   requestCount += 1
   return true
+}
+
+function respond(request: NextRequest, response: ReturnType<typeof jsonOk> | ReturnType<typeof jsonError>) {
+  return withPreviewCors(response, request)
 }
 
 async function getSyntheticMemories() {
@@ -49,13 +51,17 @@ function geminiErrorMessage(code: string) {
   }
 }
 
+export async function OPTIONS(request: NextRequest) {
+  return previewCorsOptions(request)
+}
+
 export async function POST(request: NextRequest) {
-  if (!requirePreviewOrigin(request)) return withPreviewCors(jsonError('CSRF_REJECTED', 'The request origin could not be verified.', 403), request)
+  if (!requirePreviewOrigin(request)) return respond(request, jsonError('CSRF_REJECTED', 'The request origin could not be verified.', 403))
   const body = await readJsonBody(request, 4_096)
-  if (!body) return jsonError('INVALID_JSON', 'A valid JSON request body is required.', 400), request)
+  if (!body) return respond(request, jsonError('INVALID_JSON', 'A valid JSON request body is required.', 400))
   const question = cleanText(body.question, 1_500)
-  if (!question || question.length < 2) return jsonError('INVALID_QUESTION', 'Enter a question about the fictional support scenario.', 400)
-  if (!allowDemoRequest()) return jsonError('RATE_LIMITED', 'The public AI preview is busy. Please retry in one minute.', 429), request)
+  if (!question || question.length < 2) return respond(request, jsonError('INVALID_QUESTION', 'Enter a question about the fictional support scenario.', 400))
+  if (!allowDemoRequest()) return respond(request, jsonError('RATE_LIMITED', 'The public AI preview is busy. Please retry in one minute.', 429))
 
   let hindsightMemories: Array<{ type: string; text: string }> = []
   let memoryStatus: 'available' | 'unavailable' = 'unavailable'
@@ -64,7 +70,6 @@ export async function POST(request: NextRequest) {
     hindsightMemories = recalled.memories.slice(0, 8).map((memory) => ({ type: memory.type, text: memory.text }))
     memoryStatus = 'available'
   } catch {
-    // Gemini can still answer from the fixed case record; never invent memories.
     memoryStatus = 'unavailable'
   }
 
@@ -107,10 +112,10 @@ export async function POST(request: NextRequest) {
 
     const evidenceIds = [...new Set(generated.evidenceIds)]
     if (evidenceIds.some((id) => !evidenceLabels.has(id))) {
-      return jsonError('EVIDENCE_VALIDATION_FAILED', 'The assistant returned an unverified source reference.', 502), request)
+      return respond(request, jsonError('EVIDENCE_VALIDATION_FAILED', 'The assistant returned an unverified source reference.', 502))
     }
     const evidence = evidenceIds.map((id) => ({ id, label: evidenceLabels.get(id) ?? 'Verified synthetic source' }))
-    return withPreviewCors(jsonOk({
+    return respond(request, jsonOk({
       answer: generated.answer,
       evidence,
       model: generated.model,
@@ -118,15 +123,11 @@ export async function POST(request: NextRequest) {
       memoryNote: memoryStatus === 'available'
         ? 'Hindsight retained the fixed synthetic scenario and returned its memories.'
         : 'Hindsight is not available; this answer used only the fixed synthetic case record.',
-    }), request)
+    }))
   } catch (cause) {
     if (cause instanceof GeminiGenerateContentError) {
-      return jsonError(cause.code, geminiErrorMessage(cause.code), cause.status), request)
+      return respond(request, jsonError(cause.code, geminiErrorMessage(cause.code), cause.status))
     }
-    return jsonError('ASSISTANT_UNAVAILABLE', 'The Gemini assistant could not complete this request.', 503), request)
+    return respond(request, jsonError('ASSISTANT_UNAVAILABLE', 'The Gemini assistant could not complete this request.', 503))
   }
-}
-
-export async function OPTIONS(request: NextRequest) {
-  return previewCorsOptions(request)
 }
