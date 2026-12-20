@@ -33,10 +33,10 @@ The current Neon DDL is an initial application-schema scaffold, not yet a certif
 ## Follow-up database hardening (2026-12-20)
 - Enabled RLS on all 12 core application tables in Neon.
 - Applied 39 tenant policies: organisation membership controls reads, owner/admin/agent roles control writes, and owner/admin roles control deletes. Organisation creation and initial-owner membership use explicit creator checks.
-- Granted Data API access only to the 12 core tables for the authenticated role. Internal idempotency, rate-limit and Hindsight outbox tables remain revoked from public, anon and authenticated roles.
-- Verified with information_schema/pg_catalog that all 12 core tables have RLS enabled and expected policy counts; the three internal tables have no RLS policies and no browser grants.
-- Added `neon/migrations/003_tenant_rls_policies.sql` to the migration branch.
+- Granted Data API access only to the 12 core tables for the authenticated role. Internal idempotency, rate-limit and Hindsight outbox tables remain unavailable to browser roles.
+- Follow-up hardening on 2026-12-20 enabled RLS on all three internal support tables, deliberately added no browser-facing policies, and explicitly revoked all table privileges from PUBLIC, anonymous and authenticated. A catalog verification confirmed RLS is enabled, policy count is zero, and neither browser role has table privileges.
+- Added `neon/migrations/003_tenant_rls_policies.sql` for the core tenant policies and `neon/migrations/004_internal_support_table_rls.sql` for the private support-table controls.
 - Neon schema still has extra compatibility columns `timezone` and `slug` on organisations; both have defaults so existing inserts do not need to supply them. This is not a strict column-for-column match.
 
 ## Remaining cutover
-The application package and API routes still import Supabase packages. The Neon SDK compatibility route is documented, but it has not yet been installed or tested in this repository. Do not remove Supabase dependencies or credentials until all server auth, query, RPC, worker and browser flows are ported and tested. Render blueprint exists but a Render connection and actual deployment are still required.
+The application package and API routes still import Supabase packages. The Neon SDK compatibility route is documented, but it has not yet been installed or tested in this repository. Do not remove Supabase dependencies or credentials until all server auth, query, RPC, worker and browser flows are ported and tested. Render hosts the full Next.js application. Its current source still uses Supabase for authentication and database operations; the Neon application cutover is not complete. Render auto-deploy is disabled, so code changes require a deliberate manual deployment.
