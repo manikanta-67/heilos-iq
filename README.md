@@ -1,5 +1,8 @@
 # HEILOSIQ (HEILOS RecallIQ)
 
+> **[Open the HEILOS IQ website](https://manikanta-67.github.io/heilos-iq/)**  
+> This is the live GitHub Pages frontend preview. The dashboard's local demo interface is available there; cloud sign-in, Gemini, Supabase API routes and Hindsight need a separate Next.js server deployment and are not active on static Pages.
+
 **Product:** Evidence-backed customer continuity workspace  
 **Source archive label:** HEILOS RecallIQ 2.0 Alpha 9  
 **Internal package version:** `2.0.0-alpha.20`  
