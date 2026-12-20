@@ -19,7 +19,8 @@ type ApiSuccess = {
   source?: string
 }
 type ApiFailure = { ok: false; code?: string; error: string }
-type OperationEntry = { id: string; action: 'status' | 'retain' | 'recall'; outcome: 'success' | 'failed'; at: string; detail: string }\nconst API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://heilos-iq-3cdq.onrender.com').replace(/\\/+$/, '')
+type OperationEntry = { id: string; action: 'status' | 'retain' | 'recall'; outcome: 'success' | 'failed'; at: string; detail: string }
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://heilos-iq-3cdq.onrender.com').replace(/\/+$/, '')
 
 function isApiSuccess(value: unknown): value is ApiSuccess {
   if (!value || typeof value !== 'object' || !('ok' in value) || value.ok !== true) return false
