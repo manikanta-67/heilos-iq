@@ -633,7 +633,6 @@ test('Memory Impact Lab reports out-of-scope, malformed and truncated provider r
   await expect(providerMeta.locator('strong').nth(6)).toHaveText('3')
 })
 
-})
 
 test.describe('Authenticated cloud workspace', () => {
   test('shows a secure Supabase sign-in separately from browser-local demo data', async ({ page }) => {
