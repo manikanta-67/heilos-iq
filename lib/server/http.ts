@@ -57,6 +57,56 @@ export async function readJsonBody(request: NextRequest, maximumBytes = 16_384):
   }
 }
 
+
+const DEFAULT_PREVIEW_ORIGIN = 'https://manikanta-67.github.io'
+const RENDER_API_HOST = 'heilos-iq-3cdq.onrender.com'
+
+function previewOriginFor(request: NextRequest): string | null {
+  const origin = request.headers.get('origin')
+  const host = request.headers.get('host')?.toLowerCase()
+  if (!origin || !host || host !== (process.env.RENDER_EXTERNAL_HOSTNAME ?? RENDER_API_HOST).toLowerCase()) return null
+  try {
+    const normalized = new URL(origin).origin
+    const allowed = (process.env.PREVIEW_ALLOWED_ORIGINS ?? DEFAULT_PREVIEW_ORIGIN)
+      .split(',').map((value) => value.trim()).filter(Boolean)
+    return allowed.includes(normalized) ? normalized : null
+  } catch {
+    return null
+  }
+}
+
+/** Only the two fixed-synthetic preview endpoints may be called cross-origin from GitHub Pages. */
+export function requirePreviewOrigin(request: NextRequest): boolean {
+  return requireSameOrigin(request) || previewOriginFor(request) !== null
+}
+
+export function withPreviewCors<T extends NextResponse>(response: T, request: NextRequest): T {
+  const origin = previewOriginFor(request)
+  if (origin) {
+    response.headers.set('Access-Control-Allow-Origin', origin)
+    response.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type')
+    response.headers.set('Access-Control-Max-Age', '600')
+    response.headers.append('Vary', 'Origin')
+  }
+  return response
+}
+
+export function previewCorsOptions(request: NextRequest) {
+  const origin = previewOriginFor(request)
+  if (!origin) return new NextResponse(null, { status: 403 })
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '600',
+      'Vary': 'Origin',
+    },
+  })
+}
+
 /** Reject cross-site browser writes. All app mutations are same-origin fetches. */
 export function requireSameOrigin(request: NextRequest): boolean {
   const fetchSite = request.headers.get('sec-fetch-site')?.toLowerCase()
