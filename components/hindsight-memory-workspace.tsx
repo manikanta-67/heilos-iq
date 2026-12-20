@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Activity, AlertCircle, CheckCircle2, Clock3, Database, KeyRound, RefreshCw, Search, ShieldCheck, Sparkles, UploadCloud, XCircle } from 'lucide-react'
+import { Activity, AlertCircle, CheckCircle2, Clock3, Database, RefreshCw, Search, ShieldCheck, Sparkles, UploadCloud, XCircle } from 'lucide-react'
 
 type MemoryType = 'world' | 'experience' | 'observation' | string
 
@@ -19,7 +19,7 @@ type ApiSuccess = {
   source?: string
 }
 type ApiFailure = { ok: false; code?: string; error: string }
-type OperationEntry = { id: string; action: 'status' | 'retain' | 'recall'; outcome: 'success' | 'failed'; at: string; detail: string }
+type OperationEntry = { id: string; action: 'status' | 'retain' | 'recall'; outcome: 'success' | 'failed'; at: string; detail: string }\nconst API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://heilos-iq-3cdq.onrender.com').replace(/\\/+$/, '')
 
 function isApiSuccess(value: unknown): value is ApiSuccess {
   if (!value || typeof value !== 'object' || !('ok' in value) || value.ok !== true) return false
@@ -54,7 +54,7 @@ export function HindsightMemoryWorkspace() {
     setBusy(action)
     setNotice(action === 'retain' ? 'Sending the fixed synthetic interaction to Hindsight…' : action === 'recall' ? 'Retrieving the earlier interaction from Hindsight…' : 'Checking the configured Hindsight bank…')
     try {
-      const response = await fetch('/api/hindsight-demo', {
+      const response = await fetch(`${API_BASE_URL}/api/hindsight-demo`, {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
