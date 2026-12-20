@@ -135,7 +135,7 @@ export default nextConfig
   await cp(generated, outputRoot, { recursive: true })
   console.log('GitHub Pages frontend artifact created at ./out')
   console.log('Preview URL: https://manikanta-67.github.io/heilos-iq/')
-  console.log('Note: API routes, Supabase sessions, Gemini and Hindsight are intentionally not part of this static preview.')
+  console.log('Note: this static frontend calls the Render server for the Gemini + Hindsight synthetic demo; tenant sign-in and production customer records remain disabled until the Neon application cutover is complete.')
 } finally {
   await rm(stagingRoot, { recursive: true, force: true })
 }
