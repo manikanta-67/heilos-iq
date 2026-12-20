@@ -75,7 +75,7 @@ function previewOriginFor(request: NextRequest): string | null {
   }
 }
 
-/** Only the two fixed-synthetic preview endpoints may be called cross-origin from GitHub Pages. */
+export function isAllowedPreviewOrigin(request: NextRequest): boolean {\n  return previewOriginFor(request) !== null\n}\n\n/** Only the two fixed-synthetic preview endpoints may be called cross-origin from GitHub Pages. */
 export function requirePreviewOrigin(request: NextRequest): boolean {
   return requireSameOrigin(request) || previewOriginFor(request) !== null
 }
