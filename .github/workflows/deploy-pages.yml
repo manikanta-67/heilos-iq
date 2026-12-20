@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -47,6 +47,22 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build website frontend
         run: pnpm exec node scripts/build-github-pages.mjs
+      # Keep the root homepage current when Pages is configured to publish from main/.
+      # The built app includes index.html and .nojekyll, so README.md cannot become the homepage.
+      - name: Publish built frontend to branch-based Pages root
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          cp -a out/. .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -- .nojekyll index.html index.txt 404.html 404 _not-found _next __next._tree.txt __next.__PAGE__.txt heilos-iq-logo.webp heilos-iq-icon.png theme-init.js
+          if git diff --cached --quiet; then
+            echo "Static homepage is already current."
+            exit 0
+          fi
+          git commit -m "chore(pages): sync static homepage [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
