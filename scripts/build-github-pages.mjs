@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
@@ -35,7 +35,7 @@ async function replaceExactlyOnce(path, before, after) {
 try {
   console.log('Preparing an isolated frontend-only build copy. Repository API/backend files are not modified.')
   await cp(repositoryRoot, stagingRoot, { recursive: true, filter: shouldCopy })
-  await symlink(join(repositoryRoot, 'node_modules'), join(stagingRoot, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+  // Turbopack rejects package-manager symlinks that point outside its isolated workspace.\n  // Materialize the already-installed dependency tree inside this temporary build copy.\n  await cp(join(repositoryRoot, 'node_modules'), join(stagingRoot, 'node_modules'), { recursive: true, dereference: true })
 
   // GitHub Pages serves files, not a Next.js server. Remove API routes and the
   // request proxy only from this temporary preview copy; the source repo keeps them.
