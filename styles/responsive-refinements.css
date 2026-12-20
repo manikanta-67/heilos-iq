@@ -455,3 +455,30 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacit
   .command-palette { width: calc(100vw - 16px); max-width: calc(100vw - 16px); }
   .assistant-panel { width: calc(100vw - 16px); max-width: calc(100vw - 16px); right: 8px; }
 }
+
+/* Keep the assistant send control a clear, consistent tap target. */
+.assistant-composer .send-button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 8px;
+  line-height: 1;
+}
+
+.assistant-composer .send-button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+.assistant-composer .send-button:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.assistant-composer .send-button:not(:disabled):active {
+  transform: translateY(1px);
+}
