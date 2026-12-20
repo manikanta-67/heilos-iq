@@ -120,6 +120,7 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const recognitionRef = useRef<VoiceRecognition | null>(null)
+  const transcriptRef = useRef('')
   const pendingIdempotencyRef = useRef<{ scope: string; key: string } | null>(null)
 
   useEffect(() => {
@@ -486,19 +487,29 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
       return
     }
     const recognition = new Recognition()
-    recognition.lang = 'en-US'
+    recognition.lang = 'en-IN'
     recognition.continuous = false
     recognition.interimResults = true
     recognition.onresult = (event) => {
-      const text = Array.from({ length: event.results.length }, (_, index) => event.results[index]?.[0]?.transcript ?? '').filter(Boolean).join(' ')
+      const text = Array.from({ length: event.results.length }, (_, index) => event.results[index]?.[0]?.transcript ?? '').filter(Boolean).join(' ').trim()
+      transcriptRef.current = text
       setTranscript(text)
     }
-    recognition.onend = () => setListening(false)
+    recognition.onend = () => {
+      setListening(false)
+      const spokenQuestion = transcriptRef.current.trim()
+      transcriptRef.current = ''
+      if (spokenQuestion) {
+        setTranscript('')
+        void sendMessage(spokenQuestion, null, true)
+      }
+    }
     recognition.onerror = () => {
       setListening(false)
       setError('Microphone access ended. Check the browser permission and try again.')
     }
     recognitionRef.current = recognition
+    transcriptRef.current = ''
     setTranscript('')
     setError('')
     setListening(true)
