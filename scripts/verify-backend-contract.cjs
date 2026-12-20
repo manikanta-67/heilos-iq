@@ -27,9 +27,19 @@ for (const file of [
   'lib/server/hindsight-tenant.ts', 'lib/server/hindsight-recall-policy.mjs', 'lib/server/hindsight-recall-policy.d.mts', 'scripts/test-hindsight-recall-policy.cjs', 'scripts/test-hindsight-scheduler.cjs', 'lib/server/gemini-generate-content.ts', 'scripts/test-gemini-provider.cjs', 'lib/server/idempotency-key.mjs', 'lib/server/idempotency-key.d.mts', 'lib/server/hindsight-worker-policy.mjs', 'lib/server/hindsight-worker-policy.d.mts', 'scripts/test-idempotency-worker-policy.cjs', 'lib/server/hindsight-content.mjs', 'lib/server/hindsight-content.d.mts', 'scripts/test-hindsight-content.cjs', 'lib/server/hindsight-url-policy.mjs', 'lib/server/hindsight-url-policy.d.mts', 'lib/server/hindsight-config-policy.mjs', 'lib/server/hindsight-config-policy.d.mts', 'lib/server/hindsight-recall-results.mjs', 'lib/server/hindsight-recall-results.d.mts', 'scripts/test-hindsight-recall-results.cjs', 'lib/server/client-ip-policy.mjs', 'lib/server/client-ip-policy.d.mts', 'lib/server/bounded-response.mjs', 'lib/server/bounded-response.d.mts',
   'scripts/test-upstream-response-bounds.cjs', 'scripts/run-local-release-checks.cjs', 'supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql',
   'docs/BACKEND-ARCHITECTURE.md', 'docs/HINDSIGHT-INTEGRATION.md', 'docs/DEPLOYMENT.md',
-  'docs/FRONTEND-API-CONTRACT.md', 'SECURITY.md', '.github/workflows/hindsight-worker.yml', ...routes,
+  'docs/FRONTEND-API-CONTRACT.md', 'SECURITY.md', '.github/workflows/hindsight-worker.yml',
+  'neon/migrations/004_internal_support_table_rls.sql', ...routes,
 ]) requireFile(file)
 
+const neonSupportSecurity = read('neon/migrations/004_internal_support_table_rls.sql')
+for (const table of ['recalliq_api_idempotency', 'recalliq_api_rate_limits', 'recalliq_hindsight_outbox']) {
+  if (!neonSupportSecurity.includes(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`)) {
+    errors.push(`Neon internal table is missing RLS enablement: ${table}`)
+  }
+  if (!neonSupportSecurity.includes(`REVOKE ALL ON TABLE public.${table} FROM PUBLIC, anonymous, authenticated;`)) {
+    errors.push(`Neon internal table is not explicitly private to browser roles: ${table}`)
+  }
+}
 const migration = read('supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql')
 const expectedTables = [
   'organisations', 'organisation_members', 'customers', 'conversations', 'tickets', 'messages',
