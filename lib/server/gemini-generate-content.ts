@@ -45,8 +45,7 @@ function extractCandidateText(payload: JsonRecord): { text: string | null; finis
     const text = (part as JsonRecord).text
     if (typeof text === 'string' && text.trim()) chunks.push(text)
   }
-  return { text: chunks.join('
-').trim() || null, finishReason }
+  return { text: chunks.join('\\n').trim() || null, finishReason }
 }
 
 const responseJsonSchema = {
