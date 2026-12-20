@@ -113,7 +113,6 @@ export default nextConfig
   await writeFile(join(stagingRoot, 'next.config.mjs'), staticConfig, 'utf8')
 
   console.log('Building the existing HEILOS IQ homepage as a static preview.')
-  const command = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
   const build = spawnSync(command, ['exec', 'next', 'build'], {
     cwd: stagingRoot,
     stdio: 'inherit',
