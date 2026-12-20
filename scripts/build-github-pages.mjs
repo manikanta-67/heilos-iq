@@ -35,7 +35,17 @@ async function replaceExactlyOnce(path, before, after) {
 try {
   console.log('Preparing an isolated frontend-only build copy. Repository API/backend files are not modified.')
   await cp(repositoryRoot, stagingRoot, { recursive: true, filter: shouldCopy })
-  // Turbopack rejects package-manager symlinks that point outside its isolated workspace.\n  // Materialize the already-installed dependency tree inside this temporary build copy.\n  await cp(join(repositoryRoot, 'node_modules'), join(stagingRoot, 'node_modules'), { recursive: true, dereference: true })
+  // Install inside the isolated workspace so every pnpm package link stays inside
+  // Turbopack's project root. The frozen lockfile prevents dependency drift.
+  const command = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  const install = spawnSync(command, ['install', '--frozen-lockfile'], {
+    cwd: stagingRoot,
+    stdio: 'inherit',
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+    shell: process.platform === 'win32',
+  })
+  if (install.error) throw install.error
+  if (install.status !== 0) throw new Error(`Isolated Pages dependency installation failed with exit code ${install.status ?? 'unknown'}.`)
 
   // GitHub Pages serves files, not a Next.js server. Remove API routes and the
   // request proxy only from this temporary preview copy; the source repo keeps them.
