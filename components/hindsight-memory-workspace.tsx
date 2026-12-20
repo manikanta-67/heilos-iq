@@ -74,7 +74,7 @@ export function HindsightMemoryWorkspace() {
           ? 'The Hindsight backend endpoint is not included in this frontend-only package. Implement POST /api/hindsight-demo using docs/FRONTEND-API-CONTRACT.md.'
           : `The Hindsight service returned a non-JSON response (HTTP ${response.status}).`
         setLastFailedAction(action)
-        setOperations((current) => [{ id: `${Date.now()}-${current.length}`, action, outcome: 'failed', at: new Date().toISOString(), detail: message }, ...current].slice(0, 8))
+        setOperations((current) => [{ id: `${Date.now()}-${current.length}`, action, outcome: 'failed' as const, at: new Date().toISOString(), detail: message }, ...current].slice(0, 8))
         setNotice(message)
         if (action === 'status') setConnection('unavailable')
         return
@@ -84,7 +84,7 @@ export function HindsightMemoryWorkspace() {
         const failure = isApiFailure(payload) ? payload : { ok: false as const, error: `Hindsight request failed with HTTP ${response.status}.` }
         if (action === 'status' && ['NOT_CONFIGURED', 'HINDSIGHT_OPERATION_FAILED'].includes(failure.code ?? '')) setConnection('unavailable')
         setLastFailedAction(action)
-        setOperations((current) => [{ id: `${Date.now()}-${current.length}`, action, outcome: 'failed', at: new Date().toISOString(), detail: failure.error }, ...current].slice(0, 8))
+        setOperations((current) => [{ id: `${Date.now()}-${current.length}`, action, outcome: 'failed' as const, at: new Date().toISOString(), detail: failure.error }, ...current].slice(0, 8))
         setNotice(failure.error)
         return
       }
@@ -106,14 +106,14 @@ export function HindsightMemoryWorkspace() {
       setOperations((current) => [{
         id: `${Date.now()}-${current.length}`,
         action,
-        outcome: 'success',
+        outcome: 'success' as const,
         at: payload.occurredAt ?? payload.checkedAt ?? new Date().toISOString(),
         detail: action === 'status' ? `Connection checked · ${payload.bankName ?? 'bank profile returned'}` : action === 'retain' ? 'Retain call completed for synthetic fixture' : `Recall call completed · ${payload.resultCount ?? 0} results`,
       }, ...current].slice(0, 8))
       if (action === 'status') setLastFailedAction(null)
     } catch {
       setLastFailedAction(action)
-      setOperations((current) => [{ id: `${Date.now()}-${current.length}`, action, outcome: 'failed', at: new Date().toISOString(), detail: 'The application endpoint could not be reached.' }, ...current].slice(0, 8))
+      setOperations((current) => [{ id: `${Date.now()}-${current.length}`, action, outcome: 'failed' as const, at: new Date().toISOString(), detail: 'The application endpoint could not be reached.' }, ...current].slice(0, 8))
       setNotice('The application endpoint could not be reached. Check the app server and retry.')
       if (action === 'status') setConnection('unavailable')
     } finally {
