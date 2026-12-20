@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { cleanText, jsonError, jsonOk, readJsonBody, requireSameOrigin } from '@/lib/server/http'
+import { cleanText, jsonError, jsonOk, readJsonBody, requirePreviewOrigin, withPreviewCors, previewCorsOptions } from '@/lib/server/http'
 import { createGroundedResponse, GeminiGenerateContentError } from '@/lib/server/gemini-generate-content'
 import { retainSyntheticScenario, recallSyntheticScenario } from '@/lib/server/hindsight'
 import { HINDSIGHT_DEMO_CASE_ID, HINDSIGHT_DEMO_CUSTOMER, HINDSIGHT_DEMO_DOCUMENT_ID, HINDSIGHT_DEMO_SHIPMENT } from '@/lib/hindsight-demo-scope'
@@ -50,12 +50,12 @@ function geminiErrorMessage(code: string) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!requireSameOrigin(request)) return jsonError('CSRF_REJECTED', 'The request origin could not be verified.', 403)
+  if (!requirePreviewOrigin(request)) return withPreviewCors(jsonError('CSRF_REJECTED', 'The request origin could not be verified.', 403), request)
   const body = await readJsonBody(request, 4_096)
-  if (!body) return jsonError('INVALID_JSON', 'A valid JSON request body is required.', 400)
+  if (!body) return jsonError('INVALID_JSON', 'A valid JSON request body is required.', 400), request)
   const question = cleanText(body.question, 1_500)
   if (!question || question.length < 2) return jsonError('INVALID_QUESTION', 'Enter a question about the fictional support scenario.', 400)
-  if (!allowDemoRequest()) return jsonError('RATE_LIMITED', 'The public AI preview is busy. Please retry in one minute.', 429)
+  if (!allowDemoRequest()) return jsonError('RATE_LIMITED', 'The public AI preview is busy. Please retry in one minute.', 429), request)
 
   let hindsightMemories: Array<{ type: string; text: string }> = []
   let memoryStatus: 'available' | 'unavailable' = 'unavailable'
@@ -107,10 +107,10 @@ export async function POST(request: NextRequest) {
 
     const evidenceIds = [...new Set(generated.evidenceIds)]
     if (evidenceIds.some((id) => !evidenceLabels.has(id))) {
-      return jsonError('EVIDENCE_VALIDATION_FAILED', 'The assistant returned an unverified source reference.', 502)
+      return jsonError('EVIDENCE_VALIDATION_FAILED', 'The assistant returned an unverified source reference.', 502), request)
     }
     const evidence = evidenceIds.map((id) => ({ id, label: evidenceLabels.get(id) ?? 'Verified synthetic source' }))
-    return jsonOk({
+    return withPreviewCors(jsonOk({
       answer: generated.answer,
       evidence,
       model: generated.model,
@@ -118,11 +118,15 @@ export async function POST(request: NextRequest) {
       memoryNote: memoryStatus === 'available'
         ? 'Hindsight retained the fixed synthetic scenario and returned its memories.'
         : 'Hindsight is not available; this answer used only the fixed synthetic case record.',
-    })
+    }), request)
   } catch (cause) {
     if (cause instanceof GeminiGenerateContentError) {
-      return jsonError(cause.code, geminiErrorMessage(cause.code), cause.status)
+      return jsonError(cause.code, geminiErrorMessage(cause.code), cause.status), request)
     }
-    return jsonError('ASSISTANT_UNAVAILABLE', 'The Gemini assistant could not complete this request.', 503)
+    return jsonError('ASSISTANT_UNAVAILABLE', 'The Gemini assistant could not complete this request.', 503), request)
   }
+}
+
+export async function OPTIONS(request: NextRequest) {
+  return previewCorsOptions(request)
 }
