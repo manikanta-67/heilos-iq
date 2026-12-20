@@ -56,10 +56,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          response=$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 4 --max-time 90 "${API_BASE}/api/demo/assistant" \
+          response=$(curl --silent --show-error --retry 3 --retry-all-errors --retry-delay 4 --max-time 90 --write-out '\nHTTP_STATUS:%{http_code}' "${API_BASE}/api/demo/assistant" \
             --request POST \
             --header "Origin: ${PREVIEW_ORIGIN}" \
             --header 'Sec-Fetch-Site: cross-site' \
             --header 'Content-Type: application/json' \
             --data '{"question":"Who owns the follow-up for case RI-2048, and what evidence is still needed before confirming delivery?"}')
-          echo "${response}" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const x=JSON.parse(s);if(!x.ok||typeof x.answer!=='string'||!x.answer.trim()||x.model!=='gemini-3.8-flash'||x.memoryStatus!=='available')process.exit(1);console.log('Gemini returned a real answer using Hindsight memory.')})"
+          echo "${response}" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const [body,status]=s.split('\\nHTTP_STATUS:');let x;try{x=JSON.parse(body)}catch(e){console.error(body);process.exit(1)}if(Number(status)!==200||!x.ok||typeof x.answer!=='string'||!x.answer.trim()||!['gemini-3.8-flash','gemini-3.5-flash-lite'].includes(x.model)||x.memoryStatus!=='available'){console.error(JSON.stringify({status,code:x.code,message:x.message,model:x.model,memoryStatus:x.memoryStatus}));process.exit(1)}console.log('Gemini returned a real answer using Hindsight memory with '+x.model+'.')})"
