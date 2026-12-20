@@ -47,6 +47,26 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build website frontend
         run: pnpm exec node scripts/build-github-pages.mjs
+      - name: Route the public Pages URL to the full hosted application
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          cat > out/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <meta http-equiv="refresh" content="0;url=https://heilos-iq-3cdq.onrender.com/">
+              <link rel="canonical" href="https://heilos-iq-3cdq.onrender.com/">
+              <title>Opening HEILOS IQ…</title>
+            </head>
+            <body>
+              <p>Opening the full HEILOS IQ application. <a href="https://heilos-iq-3cdq.onrender.com/">Continue</a>.</p>
+              <script>window.location.replace('https://heilos-iq-3cdq.onrender.com/');</script>
+            </body>
+          </html>
+          HTML
       # Keep the root homepage current when Pages is configured to publish from main/.
       # The built app includes index.html and .nojekyll, so README.md cannot become the homepage.
       - name: Publish built frontend to branch-based Pages root
