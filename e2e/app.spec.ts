@@ -488,6 +488,7 @@ test('Workflow Studio imports only validated local policy definitions', async ({
   await input.setInputFiles({ name: 'invalid-workflow-policies.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(invalid)) })
   await expect(page.getByText(/Policy import rejected/)).toBeVisible()
   await expect(page.getByRole('button', { name: /QA imported policy/ })).toBeVisible()
+})
 
 test('Support Inbox continuity brief opens its source records and discloses missing context', async ({ page }) => {
   await page.goto('/')
