@@ -18,12 +18,12 @@ export class GeminiGenerateContentError extends Error {
 function getConfiguredGemini() {
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   const model = process.env.GEMINI_MODEL?.trim()
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim()
   if (!apiKey) throw new GeminiGenerateContentError('GEMINI_NOT_CONFIGURED', 503)
   if (!model || model.length > 100 || !/^[a-zA-Z0-9._-]+$/.test(model)) {
     throw new GeminiGenerateContentError('GEMINI_MODEL_NOT_CONFIGURED', 503)
   }
-  return { apiKey, model }
-}
+  if (fallbackModel && (fallbackModel.length > 100 || !/^[a-zA-Z0-9._-]+$/.test(fallbackModel))) {\n    throw new GeminiGenerateContentError('GEMINI_FALLBACK_MODEL_NOT_CONFIGURED', 503)\n  }\n  return { apiKey, model, fallbackModel: fallbackModel && fallbackModel !== model ? fallbackModel : null }\n}
 
 function extractCandidateText(payload: JsonRecord): { text: string | null; finishReason: string | null } {
   if (!Array.isArray(payload.candidates) || !payload.candidates.length) return { text: null, finishReason: null }
@@ -54,8 +54,7 @@ const responseJsonSchema = {
   propertyOrdering: ['answer', 'evidence_ids'],
 } as const
 
-export async function createGroundedResponse(context: JsonRecord) {
-  const { apiKey, model } = getConfiguredGemini()
+async function createGroundedResponseForModel(context: JsonRecord, apiKey: string, model: string) {
   const systemInstruction = [
     'You are the HEILOS RecallIQ customer-continuity assistant.',
     'Answer only about the customer and support case represented in the supplied structured context.',
@@ -151,4 +150,28 @@ export async function createGroundedResponse(context: JsonRecord) {
     throw new GeminiGenerateContentError('GEMINI_OUTPUT_INVALID', 502)
   }
   return { answer, evidenceIds, model }
+}
+
+
+export async function createGroundedResponse(context: JsonRecord) {
+  const { apiKey, model, fallbackModel } = getConfiguredGemini()
+  const models = [model, ...(fallbackModel ? [fallbackModel] : [])]
+  let lastError: unknown
+
+  for (const selectedModel of models) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await createGroundedResponseForModel(context, apiKey, selectedModel)
+      } catch (error) {
+        lastError = error
+        const retryable = error instanceof GeminiGenerateContentError
+          && ['GEMINI_UPSTREAM_UNAVAILABLE', 'GEMINI_CONNECTION_FAILED'].includes(error.code)
+        if (!retryable) throw error
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1_000 * (2 ** attempt)))
+      }
+    }
+  }
+
+  if (lastError instanceof GeminiGenerateContentError) throw lastError
+  throw new GeminiGenerateContentError('GEMINI_UPSTREAM_UNAVAILABLE', 503)
 }
