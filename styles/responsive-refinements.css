@@ -456,7 +456,11 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacit
   .assistant-panel { width: calc(100vw - 16px); max-width: calc(100vw - 16px); right: 8px; }
 }
 
-/* Keep the assistant send control a clear, consistent tap target. */
+/* Keep the assistant send control clear of the message field border. */
+.assistant-composer .composer-toolbar {
+  padding-top: 6px;
+}
+
 .assistant-composer .send-button {
   display: inline-grid;
   place-items: center;
