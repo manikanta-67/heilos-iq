@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
   let memoryStatus: 'available' | 'unavailable' = 'unavailable'
   try {
     const recalled = await getSyntheticMemories()
+    if (!recalled.memories.length) throw new Error('HINDSIGHT_RECALL_EMPTY')
     hindsightMemories = recalled.memories.slice(0, 8).map((memory) => ({ type: memory.type, text: memory.text }))
     memoryStatus = 'available'
   } catch {
