@@ -14,7 +14,6 @@ import {
 } from '@/lib/hindsight-demo-scope'
 import { HINDSIGHT_DEMO_CONTEXT, getHindsightUrlPolicyOptions, isAllowedHindsightBaseUrl } from '@/lib/server/hindsight-scope'
 import { summariseHindsightDemoRecallPayload } from '@/lib/server/hindsight-recall-results.mjs'
-import { hasStrongHindsightOperatorToken } from '@/lib/server/hindsight-config-policy.mjs'
 
 type JsonRecord = Record<string, unknown>
 
