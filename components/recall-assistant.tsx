@@ -164,10 +164,13 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
         setAssistantMode('live')
         if (!list.length) setError('You are signed in, but this account has no organisation yet. Create one in Settings → Integrations before using the live assistant.')
         else setError('')
-      } catch (cause) {
+      } catch {
         if (!active) return
-        setAssistantMode('unavailable')
-        setError(cause instanceof Error ? cause.message : 'The secure cloud session could not be checked. The live assistant is unavailable.')
+        // The public preview remains usable when the optional tenant-auth backend
+        // is not configured. Demo requests still run through server-side Gemini
+        // and the fixed synthetic Hindsight bank.
+        setAssistantMode('demo')
+        setError('Cloud customer records are not connected yet. Using the Gemini + Hindsight synthetic preview.')
       }
     })()
     return () => { active = false }
@@ -380,11 +383,20 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
         responseText = result.answer
         evidence = parseEvidence(result.evidence)
         if (result.memoryStatus === 'queued' && typeof result.interactionId === 'string') persistenceStatus = 'persisted-memory-queued'
-      } else {
+      } else if (attachmentSummary) {
         const reply = await getDemoAssistantReply(content || 'attached file', nextMessages, { customers, records, commitments })
-        responseText = attachmentSummary
-          ? `${reply} The selected file “${attachmentSummary.name}” is displayed as a local preview only. This frontend demo does not upload or read its contents.`
-          : reply
+        responseText = `${reply} The selected file “${attachmentSummary.name}” is displayed as a local preview only. This preview does not upload or read its contents.`
+      } else {
+        const result = await assistantApiRequest('/api/demo/assistant', {
+          method: 'POST',
+          body: JSON.stringify({ question: content }),
+        })
+        if (typeof result.answer !== 'string' || !result.answer.trim()) throw new Error('Gemini returned no answer.')
+        responseText = result.answer
+        evidence = parseEvidence(result.evidence)
+        if (result.memoryStatus === 'unavailable') {
+          responseText += '\n\nHindsight memory is currently unavailable; this answer used only the fixed fictional case record.'
+        }
       }
       const assistantMessage: ChatMessage = { role: 'assistant', content: responseText, time: clockTime(), ...(evidence.length ? { evidence } : {}), ...(persistenceStatus ? { status: persistenceStatus } : {}) }
       setMessages((current) => [...current, assistantMessage].slice(-80))
