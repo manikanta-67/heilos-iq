@@ -170,6 +170,9 @@ export async function createGroundedResponse(context: JsonRecord) {
         lastError = error
         const retryable = error instanceof GeminiGenerateContentError
           && ['GEMINI_UPSTREAM_UNAVAILABLE', 'GEMINI_CONNECTION_FAILED'].includes(error.code)
+        const tryFallback = error instanceof GeminiGenerateContentError
+          && ['GEMINI_RATE_LIMITED', 'GEMINI_MODEL_UNAVAILABLE'].includes(error.code)
+        if (tryFallback) break
         if (!retryable) throw error
         if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1_000 * (2 ** attempt)))
       }
