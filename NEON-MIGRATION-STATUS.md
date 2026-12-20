@@ -1,0 +1,26 @@
+# HEILOS IQ — Neon migration status
+
+## Completed
+- Neon Auth is enabled for the `neondb` database.
+- Trusted origin includes `https://manikanta-67.github.io`.
+- Neon Data API is enabled with Neon Auth as its identity provider and no default browser grants.
+- The 12 core HEILOS IQ application tables have been created in Neon: organisations, organisation_members, customers, conversations, tickets, messages, commitments, resolutions, ticket_events, customer_memory_banks, memory_operations, and audit_events.
+- Supporting server-side tables have also been created: recalliq_api_idempotency, recalliq_api_rate_limits, and recalliq_hindsight_outbox.
+- Foreign keys connect application user IDs to `neon_auth."user"`; tenant relationships are enforced by relational constraints.
+- SQL migration is stored at `neon/migrations/001_heilos_iq_core_schema.sql`.
+
+## Not complete — do not advertise as live
+The Next.js source still imports `@supabase/ssr` and `@supabase/supabase-js`. Existing API routes still use Supabase Auth, Supabase database queries, and Supabase RPCs. The Neon schema existing does not automatically redirect those requests.
+
+The full application cutover still requires:
+1. Replace Supabase auth handlers with the Managed Neon Auth Next.js server integration and browser client.
+2. Replace all Supabase query/RPC calls with server-only Neon Postgres queries and equivalent tenant authorization.
+3. Port and test the pending Hindsight outbox, rate-limit, idempotency, and atomic message-recording functions.
+4. Add server-only production environment variables on a Next.js-capable host.
+5. Run signup, sign-in, sign-out, session reload, protected-route, tenant-isolation, and assistant integration tests.
+
+## Hosting
+GitHub Pages can host only the static export. It cannot execute the Next.js API routes required for Neon database access and secure API keys. Keep GitHub as the source repository and Pages as a static preview if desired; deploy the full Next.js app to a server-capable host such as Render. Never place a Neon database connection string, Gemini key, or Hindsight key in `NEXT_PUBLIC_*` variables or browser code.
+
+## Safety
+The original Supabase project has not been deleted or modified. The Neon schema is empty of customer records at migration time. Do not remove Supabase credentials or switch production traffic until the server-side migration and end-to-end tests pass.
