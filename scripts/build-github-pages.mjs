@@ -51,6 +51,10 @@ try {
   // request proxy only from this temporary preview copy; the source repo keeps them.
   await rm(join(stagingRoot, 'app', 'api'), { recursive: true, force: true })
   await rm(join(stagingRoot, 'proxy.ts'), { force: true })
+  // The root loading.tsx wraps the entire static homepage in Suspense. That makes
+  // GitHub Pages show a full-screen fallback before revealing already-built HTML.
+  // Keep this loading UI on the Render app, but omit it from the static export copy.
+  await rm(join(stagingRoot, 'app', 'loading.tsx'), { force: true })
 
   const staticLayout = `import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
