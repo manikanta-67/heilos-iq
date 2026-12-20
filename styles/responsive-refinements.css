@@ -456,15 +456,21 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacit
   .assistant-panel { width: calc(100vw - 16px); max-width: calc(100vw - 16px); right: 8px; }
 }
 
-/* Keep the assistant composer controls in one clean, aligned row. */
+/* Separate the send control row from the message field; never overlap the textarea. */
 .assistant-composer .composer-toolbar {
+  display: flex;
+  width: 100%;
   min-height: 36px;
-  padding-top: 0;
+  margin-top: 10px;
+  padding: 0;
   align-items: center;
+  gap: 5px;
+  position: relative;
 }
 
 .assistant-composer .send-button {
   box-sizing: border-box;
+  position: static;
   display: inline-flex;
   align-items: center;
   justify-content: center;
