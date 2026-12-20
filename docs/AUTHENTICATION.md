@@ -71,4 +71,4 @@ Repository documentation and static checks are not proof of a production deploym
 - Hindsight retain/recall and worker tests only if tenant memory is enabled;
 - host deployment and direct URL checks for both `/` and required `/api/*` routes.
 
-The current repository lockfile root importer was observed to contain only the pnpm package-manager reference and no application dependency importer entries. Do not mark a frozen install as passing until the lockfile is regenerated and validated against `package.json`. The current docs also report unresolved production build/typecheck issues; run the actual CI gates before release.
+The repository now stores pnpm's bootstrap metadata and the application dependency graph as two YAML documents in `pnpm-lock.yaml`. The CI workflow uses `pnpm install --frozen-lockfile`; the latest verified run passed this dependency-install step. Typecheck, production build, and browser end-to-end results must still be read from the current GitHub Actions run before release.
