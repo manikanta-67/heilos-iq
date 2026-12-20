@@ -114,6 +114,13 @@ export async function retainSyntheticScenario() {
       context: HINDSIGHT_DEMO_CONTEXT,
       timestamp,
       document_id: HINDSIGHT_DEMO_DOCUMENT_ID,
+      metadata: {
+        dataset: HINDSIGHT_DEMO_DATASET,
+        customer: HINDSIGHT_DEMO_CUSTOMER,
+        caseId: HINDSIGHT_DEMO_CASE_ID,
+        shipment: HINDSIGHT_DEMO_SHIPMENT,
+        scope: 'synthetic-demo-only',
+      },
       tags: [...HINDSIGHT_DEMO_TAGS],
     }],
   })
