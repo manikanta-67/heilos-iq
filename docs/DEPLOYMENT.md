@@ -50,6 +50,12 @@ An opt-in GitHub Actions schedule is included at `.github/workflows/hindsight-wo
 
 The workflow also supports manual dispatch. It processes one queue item per invocation, keeps the token in the Actions secret store, and skips scheduled calls until the explicit opt-in variable is set. A trusted hosting cron can be used instead; never expose the token to the browser.
 
+## GitHub hosting compatibility
+
+GitHub remains the source-control and CI platform for this repository. GitHub Pages is a static-site host and cannot run this application's Next.js server runtime, App Router API handlers, Supabase cookie/session routes, Gemini server calls, or the Hindsight worker endpoint. The repository's default Jekyll Pages workflow renders repository content; a green Jekyll deployment is not a deployment of this application.
+
+Do not set `output: 'export'`, remove `app/api/**`, or add a placeholder root `index.html` as a workaround. Those changes would make a static artifact while disabling or bypassing backend features. To run the complete product, use a persistent Node.js/Next.js hosting runtime (or a server you operate) connected to this GitHub repository. Configure the variables in `.env.example` as server-side environment variables at that runtime. GitHub Actions may build and test the app, but a completed Actions job is not a persistent application server.
+
 ## Deployment status
 
 External WAF activation, direct-origin restriction, live database migration, live Hindsight test, full E2E, and production monitoring must be completed in the target hosting accounts. Application source code cannot activate those external controls on its own.

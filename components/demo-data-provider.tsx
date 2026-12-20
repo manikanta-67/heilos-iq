@@ -364,7 +364,7 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
     commitmentsRef.current = transaction.value
     setCommitmentData(transaction.value)
     const action = decision === 'approve' ? 'Promise approved' : 'Promise rejected'
-    logEvent(action, 'Commitment', current.promise, `${current.customer} · reviewed by ${reviewer.trim()}${reason.trim() ? ` · ${reason.trim()}` : ''}`, decision === 'approve' ? 'success' : 'warning')
+    logEvent(action, 'Commitment', current.promise, `${current.customer} · reviewed by ${reviewer.trim()}${reason.trim() ? ` · ${reason.trim()}` : ''}`, decision === 'approve' ? 'success' : 'attention')
     return true
   }, [logEvent])
 
