@@ -14,6 +14,7 @@ import {
 } from '@/lib/hindsight-demo-scope'
 import { HINDSIGHT_DEMO_CONTEXT, getHindsightUrlPolicyOptions, isAllowedHindsightBaseUrl } from '@/lib/server/hindsight-scope'
 import { summariseHindsightDemoRecallPayload } from '@/lib/server/hindsight-recall-results.mjs'
+import { hasStrongHindsightOperatorToken } from '@/lib/server/hindsight-config-policy.mjs'
 
 type JsonRecord = Record<string, unknown>
 
@@ -22,13 +23,16 @@ export function getHindsightConfig() {
   const baseUrl = rawBaseUrl.trim().replace(/\/+$/, '')
   const apiKey = process.env.HINDSIGHT_API_KEY?.trim()
   const bankId = process.env.HINDSIGHT_DEMO_BANK_ID?.trim()
+  const operatorToken = process.env.HINDSIGHT_DEMO_OPERATOR_TOKEN?.trim()
   const valid = Boolean(
     apiKey
       && bankId
+      && operatorToken
+      && hasStrongHindsightOperatorToken(operatorToken)
       && isDedicatedHindsightDemoBankId(bankId)
       && isAllowedHindsightBaseUrl(baseUrl, getHindsightUrlPolicyOptions()),
   )
-  return { baseUrl, apiKey, bankId, configured: valid }
+  return { baseUrl, apiKey, bankId, operatorToken, configured: valid }
 }
 
 async function hindsightRequest(path: string, method: 'GET' | 'POST' | 'PUT', apiKey: string, baseUrl: string, body?: JsonRecord) {
