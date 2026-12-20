@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { jsonError, jsonOk, readJsonBody, requireSameOrigin } from '@/lib/server/http'
+import { jsonError, jsonOk, readJsonBody, requirePreviewOrigin, withPreviewCors, previewCorsOptions } from '@/lib/server/http'
 import { getHindsightConfig, verifySyntheticDemoBank, retainSyntheticScenario, recallSyntheticScenario } from '@/lib/server/hindsight'
 
 export const runtime = 'nodejs'
@@ -24,19 +24,19 @@ function allowDemoRequest() {
 }
 
 export async function POST(request: NextRequest) {
-  if (!requireSameOrigin(request)) return jsonError('CSRF_REJECTED', 'The request origin could not be verified.', 403)
+  if (!requirePreviewOrigin(request)) return withPreviewCors(jsonError('CSRF_REJECTED', 'The request origin could not be verified.', 403)
   const config = getHindsightConfig()
-  if (!config.configured) return jsonError('NOT_CONFIGURED', 'Hindsight is not configured on the application server.', 503)
+  if (!config.configured) return jsonError('NOT_CONFIGURED', 'Hindsight is not configured on the application server.', 503), request)
   const body = await readJsonBody(request)
   if (!body || !['status', 'retain', 'recall'].includes(String(body.action))) {
-    return jsonError('INVALID_ACTION', 'Choose a supported synthetic demo action.', 400)
+    return jsonError('INVALID_ACTION', 'Choose a supported synthetic demo action.', 400), request)
   }
-  if (!allowDemoRequest()) return jsonError('RATE_LIMITED', 'The public synthetic demo is busy. Please retry in one minute.', 429)
+  if (!allowDemoRequest()) return jsonError('RATE_LIMITED', 'The public synthetic demo is busy. Please retry in one minute.', 429), request)
 
   try {
     if (body.action === 'status') {
       const bank = await verifySyntheticDemoBank(config)
-      return jsonOk({ action: 'status', status: 'connected', bankName: bank.bankName, checkedAt: new Date().toISOString(), source: 'hindsight' })
+      return withPreviewCors(jsonOk({ action: 'status', status: 'connected', bankName: bank.bankName, checkedAt: new Date().toISOString(), source: 'hindsight' }), request)
     }
     if (body.action === 'retain') {
       const result = await retainSyntheticScenario()
@@ -51,8 +51,12 @@ export async function POST(request: NextRequest) {
       memories: result.memories.map(({ id: _id, scopeVerified: _scopeVerified, ...memory }) => memory),
       resultCount: result.resultCount,
       source: 'hindsight',
-    })
+    }), request)
   } catch {
     return jsonError('HINDSIGHT_OPERATION_FAILED', 'Hindsight did not confirm the requested synthetic operation. Check the server-side Hindsight configuration.', 503)
   }
+}
+
+export async function OPTIONS(request: NextRequest) {
+  return previewCorsOptions(request)
 }
