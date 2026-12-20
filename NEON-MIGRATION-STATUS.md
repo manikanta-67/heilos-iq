@@ -28,3 +28,15 @@ The original Supabase project has not been deleted or modified. The Neon schema 
 
 ## Important verification warning
 The current Neon DDL is an initial application-schema scaffold, not yet a certified byte-for-byte or constraint-for-constraint port of the three live Supabase baseline migrations. The live Supabase table inventory was inspected, but the baseline migration SQL was not present in this repository. Before production use, compare every Neon column, default, constraint, index, trigger, permission and tenant-security rule against the source project and add the missing transactional RPC equivalents. The Neon tables currently have no customer records.
+
+
+## Follow-up database hardening (2026-12-20)
+- Enabled RLS on all 12 core application tables in Neon.
+- Applied 53 tenant policies: organisation membership controls reads, owner/admin/agent roles control writes, and owner/admin roles control deletes. Organisation creation and initial-owner membership use explicit creator checks.
+- Granted Data API access only to the 12 core tables for the authenticated role. Internal idempotency, rate-limit and Hindsight outbox tables remain revoked from public, anon and authenticated roles.
+- Verified with information_schema/pg_catalog that all 12 core tables have RLS enabled and expected policy counts; the three internal tables have no RLS policies and no browser grants.
+- Added `neon/migrations/003_tenant_rls_policies.sql` to the migration branch.
+- Neon schema still has extra compatibility columns `timezone` and `slug` on organisations; both have defaults so existing inserts do not need to supply them. This is not a strict column-for-column match.
+
+## Remaining cutover
+The application package and API routes still import Supabase packages. The Neon SDK compatibility route is documented, but it has not yet been installed or tested in this repository. Do not remove Supabase dependencies or credentials until all server auth, query, RPC, worker and browser flows are ported and tested. Render blueprint exists but a Render connection and actual deployment are still required.
