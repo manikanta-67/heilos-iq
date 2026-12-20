@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { buildContentSecurityPolicy } from '@/lib/security-policy.mjs'\nimport { isAllowedPreviewOrigin } from '@/lib/server/http'
+import { buildContentSecurityPolicy } from '@/lib/security-policy.mjs'
+import { isAllowedPreviewOrigin } from '@/lib/server/http'
 
 const MAX_API_BODY_BYTES = 20_000
 
@@ -16,7 +17,8 @@ export async function proxy(request: NextRequest) {
   const nonce = randomBytes(24).toString('base64')
   const contentSecurityPolicy = buildContentSecurityPolicy(nonce, isDevelopment)
   const pathname = request.nextUrl.pathname
-  const isApi = pathname === '/api' || pathname.startsWith('/api/')\n  const isPublicPreviewApi = pathname === '/api/demo/assistant' || pathname === '/api/hindsight-demo'
+  const isApi = pathname === '/api' || pathname.startsWith('/api/')
+  const isPublicPreviewApi = pathname === '/api/demo/assistant' || pathname === '/api/hindsight-demo'
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())
 
   if (isApi && isMutation) {
