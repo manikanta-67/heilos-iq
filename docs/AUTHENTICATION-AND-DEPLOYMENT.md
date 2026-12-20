@@ -94,3 +94,14 @@ pnpm test:e2e
 ```
 
 A successful static check or GitHub Pages deployment does not verify Supabase credentials, a production database migration, a real Gemini request, Hindsight retain/recall or worker scheduling. Verify those integrations separately in the deployed server environment.
+
+
+## Neon migration branch status (2026-12-20)
+
+The Neon production branch has Neon Managed Auth enabled and its `neondb` database contains the core HEILOS IQ table set plus supporting idempotency, rate-limit and Hindsight outbox tables. The migration SQL is in `neon/migrations/001_heilos_iq_core_schema.sql`.
+
+The current application source has **not** completed its provider cutover: `lib/supabase/server.ts`, `lib/supabase/admin.ts`, `lib/server/auth.ts`, the authentication handlers, rate limiter and business API routes still call Supabase. Keep the Supabase environment variables until every route has been migrated and tested. Do not point production traffic at Neon yet.
+
+A Render blueprint has been added at `render.yaml`, with a minimal health endpoint at `/api/health`. The blueprint is deployment scaffolding only. It does not make the application Neon-compatible by itself, and Render has not been provisioned or deployed from this repository. The Render service must not be switched live until the Neon auth/database cutover and security tests pass.
+
+Neon server configuration names are documented in `.env.example`. Keep `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, Gemini, and Hindsight credentials in the host's secret environment settings only. Never expose them through `NEXT_PUBLIC_*` variables.
