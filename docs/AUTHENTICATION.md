@@ -43,7 +43,7 @@ This document describes the authentication implementation in the repository as i
 | Gemini API key | `GEMINI_API_KEY` | Server only; Gemini calls are made by server code |
 | Hindsight API key | `HINDSIGHT_API_KEY` | Server only; only needed for enabled memory integration |
 | Worker bearer token | `MEMORY_WORKER_TOKEN` | Server/scheduler secret only; never in frontend code |
-| Supabase user access/refresh tokens | Supabase SSR session cookies | HttpOnly cookie handling; do not copy into localStorage or JSON responses |
+| Supabase user access/refresh tokens | Supabase SSR cookie adapter | Session is managed through cookies by the server/browser SSR integration; do not copy tokens into app localStorage or JSON responses. Cookie flags follow the installed Supabase SSR defaults unless explicitly overridden. |
 
 Never commit `.env.local`, paste real credentials into issues/PRs, add secrets to `NEXT_PUBLIC_*`, or put provider keys in client components. The tracked `.env.example` must contain placeholders only. If a real key was ever committed or shared, revoke/rotate it at its provider before continuing.
 
