@@ -38,10 +38,11 @@ export async function POST(request: NextRequest) {
       const memory = item as Record<string, unknown>
       const context = typeof memory.context === 'string' ? memory.context : ''
       const match = context.match(/^heilos:message:([0-9a-f-]{36})$/i)
-      if (!match || !UUID_PATTERN.test(match[1] ?? '') || typeof memory.id !== 'string' || !memory.id.trim()
+      const sourceId = match?.[1]
+      if (!sourceId || !UUID_PATTERN.test(sourceId) || typeof memory.id !== 'string' || !memory.id.trim()
         || memory.id.length > 160 || typeof memory.text !== 'string' || !memory.text.trim()
         || typeof memory.type !== 'string' || !['world', 'experience', 'observation'].includes(memory.type)) return []
-      return [{ id: memory.id, type: memory.type, text: memory.text.slice(0, 1800), sourceId: match[1] }]
+      return [{ id: memory.id, type: memory.type, text: memory.text.slice(0, 1800), sourceId }]
     }).slice(0, 30)
 
     const sourceIds = [...new Set(candidates.map((item) => item.sourceId))]
