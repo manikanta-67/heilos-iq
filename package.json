@@ -62,5 +62,6 @@
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.3",
     "typescript": "5.8.3"
-  }
+  },
+  "description": "HEILOS IQ — evidence-backed customer continuity intelligence powered by Neon."
 }
