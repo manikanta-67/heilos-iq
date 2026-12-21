@@ -245,13 +245,26 @@ export function RecallDashboard() {
         </div>
         <p className="nav-label">WORKSPACE</p>
         <nav id="primary-navigation" aria-label="Main navigation" className="main-nav">
-          {navigationItems.map(({ label, icon: Icon, badge }) => (
-            <button key={label} type="button" className={`nav-item ${activeNav === label ? 'selected' : ''}`} aria-current={activeNav === label ? 'page' : undefined} onClick={() => { setActiveNav(label); setMenuOpen(false) }}>
-              <Icon size={16} strokeWidth={1.75} />
-              <span>{label}</span>
-              {badge && <small className="nav-badge">{badge}</small>}
-            </button>
-          ))}
+          {navigationItems.map(({ label, icon: Icon, badge }) => {
+            const badgeId = badge
+              ? `nav-badge-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+              : undefined
+            return (
+              <button
+                key={label}
+                type="button"
+                className={`nav-item ${activeNav === label ? 'selected' : ''}`}
+                aria-label={label}
+                aria-describedby={badgeId}
+                aria-current={activeNav === label ? 'page' : undefined}
+                onClick={() => { setActiveNav(label); setMenuOpen(false) }}
+              >
+                <Icon size={16} strokeWidth={1.75} />
+                <span>{label}</span>
+                {badge && <small id={badgeId} className="nav-badge" aria-label={`${badge} items`}>{badge}</small>}
+              </button>
+            )
+          })}
         </nav>
         <div className="sidebar-bottom">
           <div className={`storage-note storage-note-${storageStatus}`} role="status" aria-live="polite">
