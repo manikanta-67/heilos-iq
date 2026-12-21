@@ -151,9 +151,9 @@ export function createSupabaseAdminClient() {
           `SELECT * FROM public.${safeIdentifier(name)}(${placeholders})`,
           expected.map((key) => args[key]),
         ) as Row[]
-        if ((name === 'complete_recalliq_hindsight_outbox' || name === 'fail_recalliq_hindsight_outbox')
-            && rows.length === 1) {
-          return { data: Object.values(rows[0])[0] ?? false, error: null }
+        if (name === 'complete_recalliq_hindsight_outbox' || name === 'fail_recalliq_hindsight_outbox') {
+          const firstRow = rows[0] ?? {}
+          return { data: rows.length === 1 ? Object.values(firstRow)[0] ?? false : false, error: null }
         }
         return { data: rows, error: null }
       } catch (cause) {
