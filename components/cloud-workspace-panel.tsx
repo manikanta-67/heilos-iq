@@ -41,7 +41,7 @@ async function apiRequest(path: string, init: RequestInit = {}) {
   let response = await sendApiRequest(path, init)
   // A request made with a near-expired cookie may race the session bootstrap.
   // Ask the server to refresh its HttpOnly cookie once, then replay the exact request
-  // only when Supabase confirms the refreshed session. The browser never sees a token.
+  // only when Neon Auth confirms the refreshed session. The browser never sees a token.
   if (response.status === 401 && !path.startsWith('/api/auth/')) {
     const sessionResponse = await sendApiRequest('/api/auth/session')
     if (sessionResponse.ok) {
@@ -279,7 +279,7 @@ export function CloudWorkspacePanel() {
       await apiRequest('/api/customers', { method: 'POST', body: JSON.stringify({ organizationId, displayName: customerName, email: customerEmail, phone: customerPhone }) })
       setCustomerName(''); setCustomerEmail(''); setCustomerPhone('')
       await loadCustomers(organizationId)
-      setNotice('Customer saved to the selected Supabase organisation.')
+      setNotice('Customer saved to the selected Neon organisation.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Customer could not be saved.') }
     finally { setBusy(false) }
   }
