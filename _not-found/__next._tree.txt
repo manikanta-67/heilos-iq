@@ -1,4 +1,4 @@
 :HL["/heilos-iq/_next/static/chunks/0r6lfprhtpuom.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"-jbgQS0cOI_5vJDYrM-mO","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"raRA1IbK4o5Plbn5cJUIE","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
