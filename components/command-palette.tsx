@@ -208,9 +208,9 @@ export function CommandPalette({ open, onClose, onSelect, modules, customers, re
   return <div className="command-palette-scrim" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <section ref={dialogRef} className="command-palette" role="dialog" aria-modal="true" aria-labelledby="command-palette-title" aria-describedby="command-palette-help">
       <div className="command-palette-search"><Search size={18} /><input ref={inputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search modules, people, cases and promises..." aria-label="Search HEILOS IQ" aria-controls="command-palette-results" aria-activedescendant={items[activeIndex] ? `command-option-${activeIndex}` : undefined} aria-autocomplete="list" /><kbd>ESC</kbd><button type="button" className="workspace-icon-button" aria-label="Close command palette" onClick={onClose}>×</button></div>
+      <h2 id="command-palette-title" className="sr-only">HEILOS IQ command palette</h2>
+      <p id="command-palette-help" className="sr-only">Search workspaces and local records. Use the arrow keys to move through results, Enter to open a result, and Escape to close.</p>
       <div className="command-palette-body" id="command-palette-results" role="listbox" aria-label="Command suggestions">
-        <h2 id="command-palette-title" className="sr-only">HEILOS IQ command palette</h2>
-        <p id="command-palette-help" className="sr-only">Search workspaces and local records. Use the arrow keys to move through results, Enter to open a result, and Escape to close.</p>
         {items.length ? groups.map((group) => {
           const groupedItems = items.filter((item) => item.group === group)
           if (!groupedItems.length) return null

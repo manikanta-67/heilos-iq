@@ -293,3 +293,50 @@ body {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Compact phone layout: keep the header controls inside 320 CSS pixels. */
+@media (max-width: 340px) {
+  .topbar {
+    width: 100%;
+    max-width: 100%;
+    gap: 3px;
+    padding-inline: 6px;
+  }
+
+  .breadcrumbs {
+    max-width: 62px;
+    min-width: 0;
+  }
+
+  .topbar-actions {
+    min-width: 0;
+    gap: 0;
+  }
+
+  .topbar-actions > .notice-wrap {
+    display: none;
+  }
+
+  .page-content,
+  .signal-strip {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .signal-copy {
+    min-width: 0;
+    flex: 1 1 calc(100% - 46px);
+  }
+
+  .signal-action {
+    max-width: 100%;
+    margin-left: 0;
+  }
+}
+
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+}
