@@ -22,10 +22,14 @@ export async function POST(request: NextRequest) {
     if (limited) return limited
 
     const result = await auth.signIn.email({ email, password })
-    if (result.error) return jsonError('SIGN_IN_FAILED', 'Email or password is incorrect, or the account is unavailable.', 401)
+    if (result.error || !result.data?.user || typeof result.data.user.id !== 'string') {
+      return jsonError('SIGN_IN_FAILED', 'Email or password is incorrect, or the account is unavailable.', 401)
+    }
 
-    const { user } = await getAuthenticatedContext()
-    if (!user) return jsonError('SIGN_IN_SESSION_UNAVAILABLE', 'Sign-in succeeded but a secure session could not be confirmed. Please try again.', 503)
+    // Neon Auth has already verified the credentials and returned the signed-in
+    // identity. Do not re-read request cookies in the same handler: Next.js
+    // exposes newly written response cookies only to the following request.
+    const user = result.data.user
     return jsonOk({
       authenticated: true,
       user: { id: user.id, ...(user.email ? { email: user.email } : {}), displayName: displayNameFromUser(user) },
