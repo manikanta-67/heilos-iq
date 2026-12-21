@@ -98,17 +98,17 @@ if (/create\s+table\s+public\.(organizations|organization_members|support_cases|
 
 const env = read('.env.example')
 for (const variable of [
-  'SUPABASE_URL=', 'SUPABASE_ANON_KEY=', 'SUPABASE_SERVICE_ROLE_KEY=',
+  'NEON_AUTH_BASE_URL=', 'NEON_DATA_API_URL=', 'NEON_AUTH_COOKIE_SECRET=', 'DATABASE_URL=',
   'NEXT_PUBLIC_SUPABASE_URL=', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=', 'SUPABASE_SECRET_KEY=',
   'GEMINI_API_KEY=', 'GEMINI_MODEL=', 'HINDSIGHT_BASE_URL=', 'HINDSIGHT_API_KEY=', 'HINDSIGHT_ENABLE_TENANT_MEMORY=false',
   'MEMORY_WORKER_TOKEN=', 'TRUST_CF_CONNECTING_IP=false', 'HINDSIGHT_ALLOWED_HOSTS=',
 ]) if (!env.includes(variable)) errors.push(`.env.example missing ${variable}`)
-if (/NEXT_PUBLIC_(SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY|HINDSIGHT_API_KEY|MEMORY_WORKER_TOKEN)/.test(env)) errors.push('private environment variable is exposed to the browser')
+if (/NEXT_PUBLIC_(NEON_AUTH_COOKIE_SECRET|DATABASE_URL|GEMINI_API_KEY|HINDSIGHT_API_KEY|MEMORY_WORKER_TOKEN)/.test(env)) errors.push('private environment variable is exposed to the browser')
 if (exists('.env') || exists('.env.local')) errors.push('private .env files must not be included in this source package')
 
 const http = includes('lib/server/http.ts', ['request.body?.getReader()', 'maximumBytes', 'content-type'])
-const auth = includes('lib/server/auth.ts', ['supabase.auth.getUser()'])
-if (/getSession\(\)/.test(auth)) errors.push('authorization must not trust an unverified session user object')
+const auth = includes("lib/server/auth.ts", ["auth.getSession()", "isAuthenticatedUser(user)"])
+if (!auth.includes("sessionResult.error || !isAuthenticatedUser(user)")) errors.push("authorization must verify the signed Neon Auth session before trusting a user")
 if (!http.includes('sec-fetch-site')) errors.push('same-origin validation must reject cross-site fetch metadata')
 const rate = includes('lib/server/rate-limit.ts', ['timingSafeEqual', 'createHash', 'consume_recalliq_rate_limit', "TRUST_CF_CONNECTING_IP === 'true'"])
 if (!rate.includes('expectedBuffer.length < 32')) errors.push('worker bearer token must be at least 32 bytes')
