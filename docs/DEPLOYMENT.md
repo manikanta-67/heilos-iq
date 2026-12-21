@@ -1,55 +1,63 @@
-# Deployment guide
+# HEILOS IQ deployment guide
 
-## Prerequisites
+## Runtime
 
 - Node.js 22.13 or newer.
-- pnpm 12.x (the package pins `pnpm@12.26.0` through `packageManager`).
-- Supabase project with the three existing RecallIQ baseline migrations and a disposable test branch.
-- Server-side Supabase secret key; browser publishable key only.
-- Google Gemini API key and an API-accessible model configured as `GEMINI_API_KEY` and `GEMINI_MODEL` (server-side only).
-- Hindsight API key and a scheduled worker only when historical tenant memory is enabled. The live assistant can answer from current-case evidence without Hindsight recall.
-- Edge WAF / reverse proxy configured before production exposure; see `cloudflare/README.md`.
+- pnpm 12.26.0 (pinned in `package.json`).
+- A server-capable Next.js host for the complete application. GitHub Pages is a static preview only.
+- A Neon project with Managed Auth, Neon Data API and the RecallIQ schema/RLS/functions enabled on the same database branch.
+- Gemini key/model only when live assistant responses are enabled.
+- Hindsight key and a private scheduled worker token only when tenant memory is deliberately enabled.
 
 ## Install and validate
 
 ```bash
 corepack enable
-corepack pnpm install
+corepack pnpm install --frozen-lockfile
 cp .env.example .env.local
+corepack pnpm verify:neon
 corepack pnpm verify:config
+corepack pnpm verify:backend
 corepack pnpm verify:security
-corepack pnpm verify:assets
-corepack pnpm verify:css
 corepack pnpm typecheck:domain
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm test:e2e
 ```
 
-Do not treat static source checks as a substitute for a successful build, the live Gemini smoke test (`pnpm test:gemini:live`), real authenticated database tests, or a live Hindsight retain/recall round-trip. When Hindsight is disabled or unavailable, the assistant uses only the selected case's verified records; it does not fall back to synthetic demo answers.
+The full release quality gate is `pnpm check:frontend`. A passing local/source suite is not a substitute for live signup/sign-in, protected-route, tenant-isolation, assistant or Hindsight integration tests.
 
-## Environment
+## Required server environment
 
-Fill in `.env.local` from `.env.example`. Do not commit that file. Configure both `SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_URL` and the server/browser public-key aliases as appropriate. `SUPABASE_SECRET_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are server-only; the service-role value is retained only as a transition fallback. `GEMINI_API_KEY` and `GEMINI_MODEL` are server-only. `HINDSIGHT_ENABLE_TENANT_MEMORY` stays false until the Hindsight integration, authorization, consent, and retention controls are verified.
+- `NEON_AUTH_BASE_URL`: Auth URL for the database branch used by the application.
+- `NEON_DATA_API_URL`: Data API URL for that same database branch.
+- `NEON_AUTH_COOKIE_SECRET`: random server-only secret, minimum 32 bytes.
+- `DATABASE_URL`: server-only Neon connection string for that same branch; prefer the pooled connection string for application traffic.
+- `GEMINI_API_KEY` and `GEMINI_MODEL`: optional live assistant provider configuration.
+- `HINDSIGHT_BASE_URL` and `HINDSIGHT_API_KEY`: optional tenant-memory provider settings.
+- `MEMORY_WORKER_TOKEN`: only when the scheduled Hindsight worker is enabled; use at least 32 random bytes.
+- `PREVIEW_ALLOWED_ORIGINS`: exact trusted preview origins, not a wildcard.
 
-Set `TRUST_CF_CONNECTING_IP=true` only after restricting origin ingress to Cloudflare (or a trusted gateway); otherwise the forwarded client IP can be spoofed by a direct origin request. Sign-in/sign-up always use an account-level hashed bucket; an additional network-level bucket is enabled only when this flag is true and the Cloudflare header parses as a real IPv4/IPv6 address.
+Do not commit `.env.local` or place any secret in a `NEXT_PUBLIC_*` variable. The Neon Auth and Data API URLs are not passwords, but they should still be configured server-side unless a client use case is explicitly required.
 
-## Database rollout
+## Render deployment
 
-The active RecallIQ database is not empty. Never apply the obsolete SQL in `supabase/reference-only/`. Test `supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql` on a branch created from the same three baseline migrations. Review migration output and RLS behavior, verify idempotency and audit triggers, and run cross-tenant tests before production. The package verification process has not applied this migration to the live project.
+Build command:
 
-## Worker scheduler
+```bash
+corepack enable && corepack prepare pnpm@12.26.0 --activate && pnpm install --frozen-lockfile && pnpm build
+```
 
-POST `/api/internal/hindsight-worker` with JSON body `{}` and `Authorization: Bearer <MEMORY_WORKER_TOKEN>`. The route rejects browser calls without the private token.
+Start command:
 
-An opt-in GitHub Actions schedule is included at `.github/workflows/hindsight-worker.yml`. Configure these repository Actions values only after the Hindsight integration and staging database checks pass:
+```bash
+./node_modules/.bin/next start -H 0.0.0.0 -p $PORT
+```
 
-- Actions variable `RECALLIQ_BASE_URL`: the deployed HTTPS origin, without an extra path.
-- Actions secret `MEMORY_WORKER_TOKEN`: the same private token configured on the application server (at least 32 bytes).
-- Actions variable `RECALLIQ_HINDSIGHT_WORKER_ENABLED`: `true` to enable the five-minute schedule.
+Keep `/api/health` as the Render liveness check. Use `/api/health/ready` for database readiness checks and manual troubleshooting; it returns HTTP 503 when Neon connectivity/configuration is not ready.
 
-The workflow also supports manual dispatch. It processes one queue item per invocation, keeps the token in the Actions secret store, and skips scheduled calls until the explicit opt-in variable is set. A trusted hosting cron can be used instead; never expose the token to the browser.
+The Render Free plan may sleep after inactivity. Use an always-on paid plan only when continuous uptime is required and the hosting cost is acceptable.
 
-## Deployment status
+## Production rollout
 
-External WAF activation, direct-origin restriction, live database migration, live Hindsight test, full E2E, and production monitoring must be completed in the target hosting accounts. Application source code cannot activate those external controls on its own.
+Test the schema and application against the Neon preview branch first. Verify sign-up, sign-in, sign-out, session restoration, all cloud API routes, RLS tenant isolation, rate limiting, idempotency and worker retry/finalization behavior. Then plan the production database migration and use a tested rollback path. Do not apply the historical Supabase SQL to Neon without its Neon-specific role and identity adaptations.
