@@ -1,0 +1,57 @@
+name: HEILOS IQ Neon repair validation
+
+on:
+  push:
+    branches: [neon-repair]
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'lib/**'
+      - 'scripts/**'
+      - 'neon/**'
+      - 'docs/**'
+      - 'proxy.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.env.example'
+      - '.github/workflows/neon-repair-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heilos-iq-neon-repair-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out repair branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+          run_install: false
+      - name: Install committed dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium for browser tests
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run complete HEILOS IQ quality gate
+        # Dummy build-time values only: API routes are not invoked during build.
+        # Render supplies its real branch-matched credentials at runtime.
+        env:
+          NEON_AUTH_BASE_URL: https://auth-ci.invalid/neondb/auth
+          NEON_DATA_API_URL: https://data-api-ci.invalid/neondb/rest/v1
+          NEON_AUTH_COOKIE_SECRET: heilos-iq-ci-only-not-a-live-secret-0000000000000000
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+        run: pnpm check:frontend

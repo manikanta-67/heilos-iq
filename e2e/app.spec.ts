@@ -27,7 +27,7 @@ test.describe('HEILOS IQ workspace', () => {
     await expect(page.locator('.graph-node-commitment')).toHaveCount(2)
     await page.getByLabel('Search graph nodes').fill('RI-2048')
     await expect(page.getByRole('button', { name: /Case: RI-2048/ })).toBeVisible()
-    await expect(page.getByText('has case', { exact: true })).toBeVisible()
+    await expect(page.locator('.continuity-edge.has-case title')).toHaveText('has case')
     await page.getByLabel('Search graph nodes').fill('')
     await page.getByRole('button', { name: 'Attempts', exact: true }).click()
     await expect(page.locator('.graph-node-attempt')).toHaveCount(2)
@@ -80,7 +80,7 @@ test.describe('HEILOS IQ workspace', () => {
     await expect(page.getByLabel('Evidence source')).toBeVisible()
     await page.getByRole('button', { name: 'Confirm outcome' }).click()
     await expect(page.getByText(/Confirmed by QA Reviewer/)).toHaveCount(0)
-    await page.getByLabel('Human confirmer').fill('QA Reviewer')
+    await page.getByLabel('Evidence source').selectOption({ index: 1 })
     await page.getByRole('button', { name: 'Confirm outcome' }).click()
     await expect(page.getByText(/Confirmed by QA Reviewer/)).toBeVisible()
     await expect(page.getByText('2 records', { exact: true }).first()).toBeVisible()
@@ -262,7 +262,8 @@ test.describe('HEILOS IQ workspace', () => {
     expect(responseHeaders['x-request-id']).toBeTruthy()
     expect(responseHeaders['cache-control']).toContain('no-store')
     expect(nonce).toBeTruthy()
-    expect(await page.locator(`script[nonce="${nonce}"]`).count()).toBeGreaterThan(0)
+    const nonceApplied = await page.locator('script').evaluateAll((nodes, expectedNonce) => nodes.some((node) => node instanceof HTMLScriptElement && node.nonce === expectedNonce), nonce)
+    expect(nonceApplied).toBe(true)
   })
 
 
@@ -544,7 +545,7 @@ test('Memory Impact Lab runs the three-arm UI flow against a clearly mocked Hind
   await expect(page.getByText('B · Hindsight memory', { exact: true })).toBeVisible()
   await expect(page.getByText('C · Hindsight + structured sample data', { exact: true })).toBeVisible()
   await expect(page.getByText('mock-memory-1')).toBeVisible()
-  await expect(page.getByText('Scenario scope verified · benchmark fact')).toBeVisible()
+  await expect(page.getByText('Scenario scope verified · benchmark fact added')).toBeVisible()
   await expect(page.getByText(/not proof of a separate authenticated customer session/i)).toBeVisible()
 })
 
@@ -663,7 +664,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/cloud/status', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       ok: true, schemaProbeAvailable: false, schemaReady: false, rlsReady: false, schemaVersion: null,
       tables: {}, functions: {}, rowLevelSecurity: {},
-      integrations: { supabaseServiceRole: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false },
+      integrations: { neonAdminDatabase: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false },
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.goto('/')
@@ -718,8 +719,9 @@ test.describe('Authenticated cloud workspace', () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('button', { name: 'Integrations', exact: true }).click()
     const createButton = page.getByRole('button', { name: 'Create organisation' })
-    await expect(createButton).toBeEnabled()
+    await expect(createButton).toBeDisabled()
     await page.getByLabel('Organisation name').fill('HEILOS Support')
+    await expect(createButton).toBeEnabled()
     await createButton.click()
     await expect(page.getByText(/Temporary provisioning interruption/)).toBeVisible()
     await createButton.click()
@@ -741,7 +743,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/cloud/status', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       ok: true, schemaProbeAvailable: true, schemaReady: true, rlsReady: true, schemaVersion: '202612190004',
       tables: {}, functions: {}, rowLevelSecurity: {},
-      integrations: { supabaseServiceRole: false, hindsightCredentials: true, memoryWorkerToken: false, geminiApiKey: false },
+      integrations: { neonAdminDatabase: true, hindsightCredentials: true, memoryWorkerToken: false, geminiApiKey: false },
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.route('**/api/organizations', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, organizations: [

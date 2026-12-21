@@ -581,7 +581,7 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
               <label><span>Customer</span><select value={selectedCloudCustomerId} onChange={(event) => { setSelectedCloudCustomerId(event.target.value); setSelectedCloudCaseId('') }} disabled={!cloudCustomers.length} aria-label="Select customer"><option value="">Select customer</option>{cloudCustomers.map((item) => <option key={item.id} value={item.id}>{item.display_name}</option>)}</select></label>
               <label><span>Support case</span><select value={selectedCloudCaseId} onChange={(event) => setSelectedCloudCaseId(event.target.value)} disabled={!cloudCases.length} aria-label="Select support case"><option value="">Select case</option>{cloudCases.map((item) => <option key={item.ticketId} value={item.ticketId}>{item.ticketRef} · {item.subject}</option>)}</select></label>
             </div>}
-            {assistantMode === 'checking' && <div className="assistant-mode-notice"><LoaderCircle size={13} className="spin" /> Checking your Supabase session and organisation access…</div>}
+            {assistantMode === 'checking' && <div className="assistant-mode-notice"><LoaderCircle size={13} className="spin" /> Checking your Neon Auth session and organisation access…</div>}
             {assistantMode === 'unavailable' && <div className="assistant-mode-notice">Cloud access could not be verified. <button type="button" onClick={() => { setAssistantMode('demo'); setError('') }}>Use local demo preview</button></div>}
             <div className="assistant-messages" aria-live="polite">
               <div className="welcome-stamp">{assistantMode === 'live' ? 'LIVE CLOUD' : 'LOCAL DEMO'} <i /></div>

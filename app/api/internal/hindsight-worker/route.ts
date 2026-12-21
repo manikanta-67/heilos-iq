@@ -77,16 +77,32 @@ export async function POST(request: NextRequest) {
       ])
       if (customer.error || !customer.data || ticket.error || !ticket.data) throw new Error('SOURCE_RECORD_NOT_FOUND')
 
+      // The server-only adapter returns untrusted database values as unknown.
+      // Validate each field before passing it to the external memory provider.
+      const customerName = customer.data.full_name
+      const ticketNumber = ticket.data.ticket_number
+      const ticketSubject = ticket.data.subject
+      const messageBody = source.data.body
+      const occurredAt = source.data.created_at
+      if (typeof customerName !== 'string' || !customerName.trim()
+          || (typeof ticketNumber !== 'number' && typeof ticketNumber !== 'string')
+          || (typeof ticketNumber === 'number' && !Number.isFinite(ticketNumber))
+          || typeof ticketSubject !== 'string'
+          || typeof messageBody !== 'string'
+          || typeof occurredAt !== 'string' || !Number.isFinite(Date.parse(occurredAt))) {
+        throw new Error('SOURCE_RECORD_INVALID')
+      }
+
       await retainTenantMessage({
         organisationId,
         customerId,
         ticketId,
         messageId,
-        customerName: customer.data.full_name,
-        ticketRef: `RI-${String(ticket.data.ticket_number).padStart(5, '0')}`,
-        ticketSubject: ticket.data.subject,
-        message: source.data.body,
-        occurredAt: source.data.created_at,
+        customerName,
+        ticketRef: `RI-${String(ticketNumber).padStart(5, '0')}`,
+        ticketSubject,
+        message: messageBody,
+        occurredAt,
       })
 
       const { data: completed, error: completionError } = await admin.rpc('complete_recalliq_hindsight_outbox', {

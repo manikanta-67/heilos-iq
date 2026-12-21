@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
-import { jsonError, jsonOk, cleanText, readJsonBody, requireSameOrigin } from '@/lib/server/http'
+import { auth } from '@/lib/auth/server'
+import { jsonError, jsonOk, readJsonBody, requireSameOrigin } from '@/lib/server/http'
 import { getAuthenticatedContext, displayNameFromUser } from '@/lib/server/auth'
 import { authRateLimitResponse } from '@/lib/server/rate-limit'
 import { parseOptionalEmail } from '@/lib/server/api-validation.mjs'
@@ -15,13 +16,24 @@ export async function POST(request: NextRequest) {
   const email = parsedEmail.value
   const password = typeof body.password === 'string' && body.password.length >= 8 && body.password.length <= 1024 ? body.password : null
   if (!parsedEmail.valid || !email || !password) return jsonError('INVALID_CREDENTIALS_FORMAT', 'Enter a valid email address and password.', 400)
+
   try {
     const limited = await authRateLimitResponse('sign-in', email, request)
     if (limited) return limited
-    const { supabase } = await getAuthenticatedContext()
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error || !data.user) return jsonError('SIGN_IN_FAILED', 'Email or password is incorrect, or the account is unavailable.', 401)
-    return jsonOk({ authenticated: true, user: { id: data.user.id, ...(data.user.email ? { email: data.user.email } : {}), displayName: displayNameFromUser(data.user) } })
+
+    const result = await auth.signIn.email({ email, password })
+    if (result.error || !result.data?.user || typeof result.data.user.id !== 'string') {
+      return jsonError('SIGN_IN_FAILED', 'Email or password is incorrect, or the account is unavailable.', 401)
+    }
+
+    // Neon Auth has already verified the credentials and returned the signed-in
+    // identity. Do not re-read request cookies in the same handler: Next.js
+    // exposes newly written response cookies only to the following request.
+    const user = result.data.user
+    return jsonOk({
+      authenticated: true,
+      user: { id: user.id, ...(user.email ? { email: user.email } : {}), displayName: displayNameFromUser(user) },
+    })
   } catch {
     return jsonError('AUTH_CONFIGURATION_UNAVAILABLE', 'Secure cloud authentication is not configured.', 503)
   }
