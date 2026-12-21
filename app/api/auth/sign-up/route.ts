@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { auth } from '@/lib/auth/server'
 import { jsonError, jsonOk, cleanText, readJsonBody, requireSameOrigin } from '@/lib/server/http'
 import { getAuthenticatedContext, displayNameFromUser } from '@/lib/server/auth'
 import { authRateLimitResponse } from '@/lib/server/rate-limit'
@@ -18,18 +19,23 @@ export async function POST(request: NextRequest) {
   if (!parsedEmail.valid || !email || !displayName || displayName.length < 2 || !password) {
     return jsonError('INVALID_SIGN_UP_INPUT', 'Enter a valid email, name, and password of at least 10 characters.', 400)
   }
+
   try {
     const limited = await authRateLimitResponse('sign-up', email, request)
     if (limited) return limited
-    const { supabase } = await getAuthenticatedContext()
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { display_name: displayName } },
-    })
-    if (error || !data.user) return jsonError('SIGN_UP_FAILED', 'The account could not be created. Check the email address and project sign-up settings.', 400)
-    if (!data.session) return jsonOk({ confirmationRequired: true })
-    return jsonOk({ authenticated: true, confirmationRequired: false, user: { id: data.user.id, ...(data.user.email ? { email: data.user.email } : {}), displayName: displayNameFromUser(data.user) } }, 201)
+
+    const result = await auth.signUp.email({ email, password, name: displayName })
+    if (result.error || !result.data?.user) {
+      return jsonError('SIGN_UP_FAILED', 'The account could not be created. Check the email address and sign-up settings.', 400)
+    }
+
+    const { user } = await getAuthenticatedContext()
+    if (!user) return jsonOk({ confirmationRequired: true })
+    return jsonOk({
+      authenticated: true,
+      confirmationRequired: false,
+      user: { id: user.id, ...(user.email ? { email: user.email } : {}), displayName: displayNameFromUser(user) },
+    }, 201)
   } catch {
     return jsonError('AUTH_CONFIGURATION_UNAVAILABLE', 'Secure cloud authentication is not configured.', 503)
   }
