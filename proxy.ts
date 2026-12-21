@@ -1,5 +1,4 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildContentSecurityPolicy } from '@/lib/security-policy.mjs'
 import { isAllowedPreviewOrigin } from '@/lib/server/http'
@@ -43,35 +42,7 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set('Content-Security-Policy', contentSecurityPolicy)
 
   let response = NextResponse.next({ request: { headers: requestHeaders } })
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-  // Protected Route Handlers revalidate identity themselves; Proxy only refreshes SSR cookies.
-  if (!isApi && supabaseUrl && supabaseKey) {
-    try {
-      const supabase = createServerClient(supabaseUrl, supabaseKey, {
-        cookies: {
-          getAll() { return request.cookies.getAll() },
-          setAll(cookiesToSet, headers) {
-            cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
-            requestHeaders.set('cookie', request.cookies.toString())
-            response = NextResponse.next({ request: { headers: requestHeaders } })
-            cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, {
-              ...options,
-              httpOnly: true,
-              sameSite: 'lax',
-              secure: !isDevelopment,
-              path: '/',
-            }))
-            Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value))
-          },
-        },
-      })
-      await supabase.auth.getClaims()
-    } catch {
-      // Public demo UI remains available during auth outages; protected routes fail closed.
-    }
-  }
+  // Neon Auth refreshes signed sessions through its server adapter on authenticated API calls.
 
   response.headers.set('Content-Security-Policy', contentSecurityPolicy)
   response.headers.set('X-Request-ID', requestId)
