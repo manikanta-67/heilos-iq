@@ -2,67 +2,76 @@
 
 ## Current state
 
-The application migration is being developed on the separate Git branch `neon-repair`. It is not yet the code deployed by the Render service. Do not treat a successful Render build of the older branch as proof that the Neon cutover is complete.
+The application code cutover is being validated on the separate Git branch `neon-repair`. It has not yet been merged into the branch used by Render. Do not treat the existing Render build as proof that the new Neon application release has passed.
 
-The Neon preview branch used for this migration is `preview/neon-auth-migration` (`br-plain-cloud-bff392eu`) in project `tiny-grass-47100818`.
+Neon project: `tiny-grass-47100818`.
+Production branch: `production` (`br-calm-dawn-bfhx6pes`).
+Preview branch used for migration validation: `preview/neon-auth-migration` (`br-plain-cloud-bff392eu`).
 
-## Neon preview branch — completed
+## Neon database — preview and production prepared
 
-- Managed Neon Auth is enabled for database `neondb`.
-- Email/password sign-in is enabled.
-- The Render origin `https://heilos-iq-3cdq.onrender.com` and GitHub Pages preview origin are trusted.
-- Neon Data API is enabled and verifies JWTs issued by Neon Auth.
+The Neon-specific migration was applied first to preview and then to production.
+
+- Managed Neon Auth is enabled on both branches.
+- Email/password authentication and sign-up are enabled.
+- The Render origin `https://heilos-iq-3cdq.onrender.com` is trusted by production Neon Auth.
+- Neon Data API is enabled with Neon Auth as its identity provider.
 - All 15 application tables have row-level security enabled.
-- Tenant policies are installed on the application tables.
+- Tenant policies are installed; anonymous table access is not granted.
 - The application RPCs for organisation/customer/ticket creation, message recording, rate limiting and Hindsight outbox processing are installed.
-- The database readiness function reports the application schema, policies and required functions ready.
-- The unique mapping index for one customer memory bank per organisation/customer is installed.
-- The Neon-specific, reproducible SQL is stored at `neon/migrations/003_tenant_rls_policies.sql` and `neon/migrations/004_neon_recalliq_application_security.sql`.
+- The database readiness function reports `schemaReady=true`, `rlsReady=true` and `functionsReady=true` on production.
+- The organisation slug constraint/default and customer-memory-bank uniqueness index are installed.
+- Production and preview now have matching public-schema column fingerprints and policy sets.
 
-These changes were applied only to the preview branch. The Neon production branch has not been altered by this migration work.
+A production snapshot was created before the production migration:
+- Snapshot: `snap-orange-water-bfw33nvm`
+- Name: `HEILOS-IQ-before-Neon-cutover-2026-12-21`
+- Retention expiry: 2026-12-28 18:00 UTC
+
+Production application tables and Neon Auth users were empty when checked before migration. The migration was additive/security-hardening work; no customer rows were deleted.
 
 ## Application migration — validation in progress
 
 The `neon-repair` branch contains:
 
 1. Managed Neon Auth server setup using `@neon/auth`.
-2. The Neon Auth catch-all API handler and same-origin sign-in, sign-up, session and sign-out endpoints.
-3. A Supabase-compatible Neon Data API client so existing application query/RPC shapes can be preserved while database requests are protected by Neon Auth JWTs and RLS.
-4. A separate, allowlisted server-only database-owner adapter for the rate limiter, customer memory-bank mapping and Hindsight worker/outbox operations.
-5. A separate database readiness endpoint at `/api/health/ready`; Render's liveness endpoint remains independent of database outages.
-6. CI workflows for the lockfile and the full frontend/release validation suite.
+2. The Managed Auth catch-all handler and same-origin sign-in, sign-up, session and sign-out endpoints.
+3. A Supabase-compatible Neon Data API client to preserve existing application query/RPC shapes while requests use Neon Auth and RLS.
+4. A server-only allowlisted PostgreSQL adapter for the rate limiter, customer-memory-bank mapping and Hindsight outbox worker.
+5. A separate database readiness endpoint at `/api/health/ready`; Render's liveness endpoint remains independent of transient database outages.
+6. CI workflows for lockfile generation and full source, security, type, build and browser validation.
+7. Updated cloud UI text and deployment/authentication documentation.
 
-The previous Supabase SQL file remains in `supabase/pending-migrations/` as a historical source. The Neon migration in `neon/migrations/004_neon_recalliq_application_security.sql` is the adapted version for Neon roles and identity helpers.
+The previous Supabase SQL remains under `supabase/pending-migrations/` as a historical source. The Neon-specific, reproducible SQL is stored at `neon/migrations/003_tenant_rls_policies.sql` and `neon/migrations/004_neon_recalliq_application_security.sql`.
 
-## Required Render environment
+The latest full GitHub Actions validation is in progress. Earlier checks passed the source, API/security, domain TypeScript and application TypeScript stages; the final production build and Playwright browser suite still need a completed green result.
 
-Set these on the Render service before deploying the repair branch:
+## Render environment and deployment
 
-- `NEON_AUTH_BASE_URL`: base URL for the same Neon branch used by the application.
-- `NEON_DATA_API_URL`: Data API URL for that exact database branch.
-- `NEON_AUTH_COOKIE_SECRET`: server-only random secret of at least 32 bytes.
-- `DATABASE_URL`: server-only Neon connection string for that same branch; use a pooled connection string for the app's request traffic.
-- `GEMINI_API_KEY` and `GEMINI_MODEL`: server-side assistant configuration.
-- `HINDSIGHT_API_KEY` and `HINDSIGHT_BASE_URL`: only when tenant memory is deliberately enabled.
-- `MEMORY_WORKER_TOKEN`: server-side worker secret of at least 32 random bytes when the scheduled Hindsight worker is enabled.
+Render has the Neon Auth URL, Data API URL, cookie-signing secret and a Neon database URL saved as server-side environment variables without triggering a deploy. Before the new code is deployed, verify these three branch-scoped values point to production, not preview:
 
-Never expose any of these secrets through `NEXT_PUBLIC_*`, browser code, source control or chat. The Neon URLs are configuration values; the cookie secret and database connection string are confidential.
+- `NEON_AUTH_BASE_URL`
+- `NEON_DATA_API_URL`
+- `DATABASE_URL`
 
-## Deployment gate
+The cookie-signing secret is server-only and at least 32 bytes. Never put it or the database URL in source control or a `NEXT_PUBLIC_*` variable.
 
-Before moving the repair branch onto the Render deployment branch:
+Render currently deploys branch `neon-auth-migration`, has auto-deploy disabled, and uses the Free plan. The code is not yet promoted from `neon-repair` to that branch. After CI is green, merge the repair branch, set the production Neon values, manually deploy, and verify both `/api/health` and `/api/health/ready`.
 
-- `pnpm install --frozen-lockfile` must pass.
-- The full `pnpm check:frontend` quality gate must pass.
-- The Render build and startup must succeed.
-- `/api/health` must return HTTP 200.
-- `/api/health/ready` must confirm a live database connection.
+Hindsight tenant retention remains optional and disabled unless `HINDSIGHT_ENABLE_TENANT_MEMORY=true` plus a worker token and scheduled worker are configured. The live assistant still requires successful Gemini integration checks.
+
+## Release gate
+
+Before calling the website fully operational:
+
+- `pnpm install --frozen-lockfile` passes.
+- `pnpm check:frontend` completes successfully, including the production build and Playwright tests.
+- Render builds the repair branch and Next.js reports Ready.
+- `/api/health` returns HTTP 200.
+- `/api/health/ready` confirms the production Neon database connection.
 - Verify signup, sign-in, sign-out and session restoration.
-- Verify tenant isolation and every API route used by the cloud workspace.
-- Verify the assistant with Gemini, and verify Hindsight only if its optional integration is enabled.
+- Verify organisation isolation and the cloud workspace customer/case/message flows.
+- Verify one live Gemini assistant request.
+- Verify Hindsight retain/recall only if its optional integration is enabled and scheduled.
 
-No production SQL migration is to be applied until preview validation succeeds. No zero-error guarantee is possible; operational monitoring and a non-free always-on hosting plan are required to reduce future downtime.
-
-## Hosting boundary
-
-GitHub Pages is a static preview and cannot execute Next.js API routes, hold server secrets, or run database/AI/worker operations. The complete application requires the server-capable Render deployment. The Render service is currently on the Free plan and may sleep while inactive, so first requests after idle periods can be delayed.
+No deployment can guarantee that no future error will ever occur. The current Render Free plan can sleep after inactivity; always-on uptime requires an always-on hosting plan and its associated cost.
