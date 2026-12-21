@@ -25,12 +25,13 @@ export async function POST(request: NextRequest) {
     if (limited) return limited
 
     const result = await auth.signUp.email({ email, password, name: displayName })
-    if (result.error || !result.data?.user) {
+    if (result.error || !result.data?.user || typeof result.data.user.id !== 'string') {
       return jsonError('SIGN_UP_FAILED', 'The account could not be created. Check the email address and sign-up settings.', 400)
     }
 
-    const { user } = await getAuthenticatedContext()
-    if (!user) return jsonOk({ confirmationRequired: true })
+    // The Neon Auth signup response is authoritative for this operation. Its
+    // HttpOnly session cookie is used on the next same-origin request.
+    const user = result.data.user
     return jsonOk({
       authenticated: true,
       confirmationRequired: false,
