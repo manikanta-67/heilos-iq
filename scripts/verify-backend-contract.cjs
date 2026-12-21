@@ -22,7 +22,7 @@ const routes = [
   'app/api/hindsight-demo/route.ts', 'app/api/internal/hindsight-worker/route.ts',
 ]
 for (const file of [
-  '.env.example', 'proxy.ts', 'next.config.mjs', 'lib/supabase/server.ts', 'lib/supabase/admin.ts',
+  '.env.example', 'proxy.ts', 'next.config.mjs', 'lib/supabase/server.ts', 'lib/supabase/admin.ts', 'lib/auth/server.ts', 'lib/server/neon-admin.ts', 'app/api/auth/[...path]/route.ts', 'app/api/health/ready/route.ts',
   'lib/server/auth.ts', 'lib/server/http.ts', 'lib/server/rate-limit.ts', 'lib/server/api-validation.mjs', 'lib/server/api-validation.d.mts', 'scripts/test-api-validation.cjs', 'lib/server/hindsight.ts',
   'lib/server/hindsight-tenant.ts', 'lib/server/hindsight-recall-policy.mjs', 'lib/server/hindsight-recall-policy.d.mts', 'scripts/test-hindsight-recall-policy.cjs', 'scripts/test-hindsight-scheduler.cjs', 'lib/server/gemini-generate-content.ts', 'scripts/test-gemini-provider.cjs', 'lib/server/idempotency-key.mjs', 'lib/server/idempotency-key.d.mts', 'lib/server/hindsight-worker-policy.mjs', 'lib/server/hindsight-worker-policy.d.mts', 'scripts/test-idempotency-worker-policy.cjs', 'lib/server/hindsight-content.mjs', 'lib/server/hindsight-content.d.mts', 'scripts/test-hindsight-content.cjs', 'lib/server/hindsight-url-policy.mjs', 'lib/server/hindsight-url-policy.d.mts', 'lib/server/hindsight-config-policy.mjs', 'lib/server/hindsight-config-policy.d.mts', 'lib/server/hindsight-recall-results.mjs', 'lib/server/hindsight-recall-results.d.mts', 'scripts/test-hindsight-recall-results.cjs', 'lib/server/client-ip-policy.mjs', 'lib/server/client-ip-policy.d.mts', 'lib/server/bounded-response.mjs', 'lib/server/bounded-response.d.mts',
   'scripts/test-upstream-response-bounds.cjs', 'scripts/run-local-release-checks.cjs', 'supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql',
@@ -167,13 +167,13 @@ if (!read('scripts/test-idempotency-worker-policy.cjs').includes('different tick
 if (!read('app/api/cloud/status/route.ts').includes('durableRateLimitResponse')) errors.push('cloud readiness endpoint must be rate limited')
 if (!read('app/api/cloud/status/route.ts').includes("workerScheduling: 'not_verifiable_from_application_environment'")) errors.push('cloud readiness worker-scheduling status must match the settings warning contract')
 
-const proxy = includes('proxy.ts', ['MAX_API_BODY_BYTES', 'sec-fetch-site', 'application/json', 'buildContentSecurityPolicy', 'getClaims()', 'X-Request-ID'])
+const proxy = includes('proxy.ts', ['MAX_API_BODY_BYTES', 'sec-fetch-site', 'application/json', 'buildContentSecurityPolicy', 'Neon Auth refreshes signed sessions', 'X-Request-ID'])
 if (!proxy.includes('413') || !proxy.includes('415') || !proxy.includes('403')) errors.push('request firewall must reject oversized, wrong media type and cross-site writes')
 const nextConfig = includes('next.config.mjs', ['poweredByHeader: false', 'X-Frame-Options', 'X-Content-Type-Options', 'Strict-Transport-Security'])
 if (!nextConfig.includes('Permissions-Policy')) errors.push('response hardening must include Permissions-Policy')
 
-const admin = includes('lib/supabase/admin.ts', ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'])
-if (admin.indexOf('SUPABASE_SECRET_KEY') > admin.indexOf('SUPABASE_SERVICE_ROLE_KEY')) errors.push('prefer current Supabase secret key to legacy service_role')
+const admin = includes('lib/server/neon-admin.ts', ['@neondatabase/serverless', 'DATABASE_URL', 'allowedTables', 'rpcArguments'])
+if (!admin.includes('User-facing API reads/writes must continue through the Neon Data API client')) errors.push('privileged database adapter must remain separate from authenticated user queries')
 const status = includes('app/api/cloud/status/route.ts', ['recalliq_cloud_readiness', "HINDSIGHT_ENABLE_TENANT_MEMORY === 'true'", 'workerScheduling', 'durableRateLimitResponse', 'configured(process.env.GEMINI_API_KEY)', 'configured(process.env.GEMINI_MODEL)'])
 const assistant = includes('app/api/assistant/chat/route.ts', [
   'requireSameOrigin(request)', 'getAuthenticatedContext()', 'durableRateLimitResponse',
