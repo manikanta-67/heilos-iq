@@ -1,39 +1,31 @@
 import 'server-only'
-import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@neon/neon-js/supabase'
 import { cookies } from 'next/headers'
 
-function getPublicConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !key) throw new Error('Supabase public server configuration is missing.')
-  return { url, key }
-}
-
-/** Cookie-bound client. All database operations remain subject to the caller JWT and RLS. */
+/**
+ * Supabase-compatible Neon client. The adapter reads the Managed Better Auth
+ * session from the incoming HttpOnly cookies and forwards the resulting JWT
+ * to the Neon Data API. All caller-facing queries remain subject to RLS.
+ */
 export async function createSupabaseServerClient() {
-  const { url, key } = getPublicConfig()
-  const cookieStore = await cookies()
+  const authUrl = process.env.NEON_AUTH_BASE_URL?.trim()
+  const dataApiUrl = process.env.NEON_DATA_API_URL?.trim()
+  if (!authUrl || !dataApiUrl) {
+    throw new Error('Neon Auth and Data API server configuration is missing.')
+  }
 
-  return createServerClient(url, key, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll()
-      },
-      setAll(cookiesToSet) {
-        try {
-          for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, {
-              ...options,
-              httpOnly: true,
-              sameSite: 'lax',
-              secure: process.env.NODE_ENV === 'production',
-              path: '/',
-            })
-          }
-        } catch {
-          // A Server Component cannot write cookies. Route Handlers can.
-        }
+  const cookieStore = await cookies()
+  const cookieHeader = cookieStore.getAll()
+    .map(({ name, value }) => `${name}=${value}`)
+    .join('; ')
+
+  return createClient({
+    auth: {
+      url: authUrl,
+      fetchOptions: {
+        headers: cookieHeader ? { Cookie: cookieHeader } : {},
       },
     },
+    dataApi: { url: dataApiUrl },
   })
 }
