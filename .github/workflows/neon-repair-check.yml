@@ -47,4 +47,11 @@ jobs:
       - name: Install Chromium for browser tests
         run: pnpm exec playwright install --with-deps chromium
       - name: Run complete HEILOS IQ quality gate
+        # Dummy build-time values only: API routes are not invoked during build.
+        # Render supplies its real branch-matched credentials at runtime.
+        env:
+          NEON_AUTH_BASE_URL: https://auth-ci.invalid/neondb/auth
+          NEON_DATA_API_URL: https://data-api-ci.invalid/neondb/rest/v1
+          NEON_AUTH_COOKIE_SECRET: heilos-iq-ci-only-not-a-live-secret-0000000000000000
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
         run: pnpm check:frontend
