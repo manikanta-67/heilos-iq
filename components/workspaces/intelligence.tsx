@@ -225,7 +225,7 @@ export function MemoryLabWorkspace({ onNavigate }: { onNavigate: (module: string
             const relevant = isMemoryRelevantToScenario(memory)
             return <article className="memory-provider-evidence" key={`${memory.id ?? index}-${index}`}>
               <div>
-                <Status tone={relevant ? 'sage' : 'neutral'}>{relevant ? 'Scope verified · historical fact added' : scoped ? 'Scope verified · no new history' : 'Suppressed · provider scope not verified'}</Status>
+                <Status tone={relevant ? 'sage' : 'neutral'}>{relevant ? 'Scenario scope verified · benchmark fact added' : scoped ? 'Scope verified · no new history' : 'Suppressed · provider scope not verified'}</Status>
                 <small>{memory.type} · {scoped ? (memory.id ?? `Result ${index + 1} · provider ID not supplied`) : 'provider result identifier withheld'}</small>
               </div>
               <p>{scoped ? memory.text : 'Content withheld because the exact synthetic dataset, customer, case and strict tags were not verified.'}</p>
