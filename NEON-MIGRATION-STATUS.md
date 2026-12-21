@@ -1,42 +1,68 @@
 # HEILOS IQ — Neon migration status
 
-## Completed
-- Neon Auth is enabled for the `neondb` database.
-- Trusted origin includes `https://manikanta-67.github.io`.
-- Neon Data API is enabled with Neon Auth as its identity provider and no default browser grants.
-- The 12 core HEILOS IQ application tables have been created in Neon: organisations, organisation_members, customers, conversations, tickets, messages, commitments, resolutions, ticket_events, customer_memory_banks, memory_operations, and audit_events.
-- Supporting server-side tables have also been created: recalliq_api_idempotency, recalliq_api_rate_limits, and recalliq_hindsight_outbox.
-- Foreign keys connect application user IDs to `neon_auth."user"`; tenant relationships are enforced by relational constraints.
-- SQL migration is stored at `neon/migrations/001_heilos_iq_core_schema.sql`.
+## Current state
 
-## Not complete — do not advertise as live
-The Next.js source still imports `@supabase/ssr` and `@supabase/supabase-js`. Existing API routes still use Supabase Auth, Supabase database queries, and Supabase RPCs. The Neon schema existing does not automatically redirect those requests.
+The application migration is being developed on the separate Git branch `neon-repair`. It is not yet the code deployed by the Render service. Do not treat a successful Render build of the older branch as proof that the Neon cutover is complete.
 
-The full application cutover still requires:
-1. Replace Supabase auth handlers with the Managed Neon Auth Next.js server integration and browser client.
-2. Replace all Supabase query/RPC calls with server-only Neon Postgres queries and equivalent tenant authorization.
-3. Port and test the pending Hindsight outbox, rate-limit, idempotency, and atomic message-recording functions.
-4. Add server-only production environment variables on a Next.js-capable host.
-5. Run signup, sign-in, sign-out, session reload, protected-route, tenant-isolation, and assistant integration tests.
+The Neon preview branch used for this migration is `preview/neon-auth-migration` (`br-plain-cloud-bff392eu`) in project `tiny-grass-47100818`.
 
-## Hosting
-GitHub Pages can host only the static export. It cannot execute the Next.js API routes required for Neon database access and secure API keys. Keep GitHub as the source repository and Pages as a static preview if desired; deploy the full Next.js app to a server-capable host such as Render. Never place a Neon database connection string, Gemini key, or Hindsight key in `NEXT_PUBLIC_*` variables or browser code.
+## Neon preview branch — completed
 
-## Safety
-The original Supabase project has not been deleted or modified. The Neon schema is empty of customer records at migration time. Do not remove Supabase credentials or switch production traffic until the server-side migration and end-to-end tests pass.
+- Managed Neon Auth is enabled for database `neondb`.
+- Email/password sign-in is enabled.
+- The Render origin `https://heilos-iq-3cdq.onrender.com` and GitHub Pages preview origin are trusted.
+- Neon Data API is enabled and verifies JWTs issued by Neon Auth.
+- All 15 application tables have row-level security enabled.
+- Tenant policies are installed on the application tables.
+- The application RPCs for organisation/customer/ticket creation, message recording, rate limiting and Hindsight outbox processing are installed.
+- The database readiness function reports the application schema, policies and required functions ready.
+- The unique mapping index for one customer memory bank per organisation/customer is installed.
+- The Neon-specific, reproducible SQL is stored at `neon/migrations/003_tenant_rls_policies.sql` and `neon/migrations/004_neon_recalliq_application_security.sql`.
 
+These changes were applied only to the preview branch. The Neon production branch has not been altered by this migration work.
 
-## Important verification warning
-The current Neon DDL is an initial application-schema scaffold, not yet a certified byte-for-byte or constraint-for-constraint port of the three live Supabase baseline migrations. The live Supabase table inventory was inspected, but the baseline migration SQL was not present in this repository. Before production use, compare every Neon column, default, constraint, index, trigger, permission and tenant-security rule against the source project and add the missing transactional RPC equivalents. The Neon tables currently have no customer records.
+## Application migration — validation in progress
 
+The `neon-repair` branch contains:
 
-## Follow-up database hardening (2026-12-20)
-- Enabled RLS on all 12 core application tables in Neon.
-- Applied 39 tenant policies: organisation membership controls reads, owner/admin/agent roles control writes, and owner/admin roles control deletes. Organisation creation and initial-owner membership use explicit creator checks.
-- Granted Data API access only to the 12 core tables for the authenticated role. Internal idempotency, rate-limit and Hindsight outbox tables remain revoked from public, anon and authenticated roles.
-- Verified with information_schema/pg_catalog that all 12 core tables have RLS enabled and expected policy counts; the three internal tables have no RLS policies and no browser grants.
-- Added `neon/migrations/003_tenant_rls_policies.sql` to the migration branch.
-- Neon schema still has extra compatibility columns `timezone` and `slug` on organisations; both have defaults so existing inserts do not need to supply them. This is not a strict column-for-column match.
+1. Managed Neon Auth server setup using `@neon/auth`.
+2. The Neon Auth catch-all API handler and same-origin sign-in, sign-up, session and sign-out endpoints.
+3. A Supabase-compatible Neon Data API client so existing application query/RPC shapes can be preserved while database requests are protected by Neon Auth JWTs and RLS.
+4. A separate, allowlisted server-only database-owner adapter for the rate limiter, customer memory-bank mapping and Hindsight worker/outbox operations.
+5. A separate database readiness endpoint at `/api/health/ready`; Render's liveness endpoint remains independent of database outages.
+6. CI workflows for the lockfile and the full frontend/release validation suite.
 
-## Remaining cutover
-The application package and API routes still import Supabase packages. The Neon SDK compatibility route is documented, but it has not yet been installed or tested in this repository. Do not remove Supabase dependencies or credentials until all server auth, query, RPC, worker and browser flows are ported and tested. Render blueprint exists but a Render connection and actual deployment are still required.
+The previous Supabase SQL file remains in `supabase/pending-migrations/` as a historical source. The Neon migration in `neon/migrations/004_neon_recalliq_application_security.sql` is the adapted version for Neon roles and identity helpers.
+
+## Required Render environment
+
+Set these on the Render service before deploying the repair branch:
+
+- `NEON_AUTH_BASE_URL`: base URL for the same Neon branch used by the application.
+- `NEON_DATA_API_URL`: Data API URL for that exact database branch.
+- `NEON_AUTH_COOKIE_SECRET`: server-only random secret of at least 32 bytes.
+- `DATABASE_URL`: server-only Neon connection string for that same branch; use a pooled connection string for the app's request traffic.
+- `GEMINI_API_KEY` and `GEMINI_MODEL`: server-side assistant configuration.
+- `HINDSIGHT_API_KEY` and `HINDSIGHT_BASE_URL`: only when tenant memory is deliberately enabled.
+- `MEMORY_WORKER_TOKEN`: server-side worker secret of at least 32 random bytes when the scheduled Hindsight worker is enabled.
+
+Never expose any of these secrets through `NEXT_PUBLIC_*`, browser code, source control or chat. The Neon URLs are configuration values; the cookie secret and database connection string are confidential.
+
+## Deployment gate
+
+Before moving the repair branch onto the Render deployment branch:
+
+- `pnpm install --frozen-lockfile` must pass.
+- The full `pnpm check:frontend` quality gate must pass.
+- The Render build and startup must succeed.
+- `/api/health` must return HTTP 200.
+- `/api/health/ready` must confirm a live database connection.
+- Verify signup, sign-in, sign-out and session restoration.
+- Verify tenant isolation and every API route used by the cloud workspace.
+- Verify the assistant with Gemini, and verify Hindsight only if its optional integration is enabled.
+
+No production SQL migration is to be applied until preview validation succeeds. No zero-error guarantee is possible; operational monitoring and a non-free always-on hosting plan are required to reduce future downtime.
+
+## Hosting boundary
+
+GitHub Pages is a static preview and cannot execute Next.js API routes, hold server secrets, or run database/AI/worker operations. The complete application requires the server-capable Render deployment. The Render service is currently on the Free plan and may sleep while inactive, so first requests after idle periods can be delayed.
