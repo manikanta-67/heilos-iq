@@ -109,6 +109,8 @@ const http = includes('lib/server/http.ts', ['request.body?.getReader()', 'maxim
 const auth = includes('lib/server/auth.ts', ['assertNeonAuthConfigured()', 'auth.getSession()', 'auth.token as unknown as', 'tokenMethod()', 'NEON_DATA_API_URL'])
 const authServer = read('lib/auth/server.ts')
 if (!authServer.includes('NEXT_PUBLIC_NEON_AUTH_URL') || !authServer.includes('NEON_AUTH_BROWSER_URL_MISMATCH')) errors.push('Neon browser and server Auth URLs must be configured identically')
+const neonAdmin = read('lib/server/neon-admin.ts')
+if (!neonAdmin.includes('to_regclass') || !neonAdmin.includes('to_regprocedure') || !neonAdmin.includes('rls_ready')) errors.push('Neon readiness must verify application schema, required RPCs and RLS')
 if (!includes('proxy.ts', ['auth.middleware(', "publicRoutes: ['/']"])) errors.push('Neon Auth session middleware must run for the public app page')
 if (!auth.includes("typeof user.id !== 'string'")) errors.push('Neon session identity must reject missing user ids')
 if (!auth.includes('getToken: async () => accessToken')) errors.push('Neon Data API queries must receive the authenticated user JWT')
