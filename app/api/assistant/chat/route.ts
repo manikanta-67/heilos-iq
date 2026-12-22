@@ -7,6 +7,7 @@ import { deriveScopedIdempotencyKey } from '@/lib/server/idempotency-key.mjs'
 import { recallCustomerMemories } from '@/lib/server/hindsight-tenant'
 import { getSafeHindsightRecallErrorCode, getTenantMemoryRecallMode } from '@/lib/server/hindsight-recall-policy.mjs'
 import { createGroundedResponse, GeminiGenerateContentError } from '@/lib/server/gemini-generate-content'
+import { recordRecallIqMessage } from '@/lib/server/neon-admin'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -169,13 +170,14 @@ export async function POST(request: NextRequest) {
     const idempotencyKey = deriveScopedIdempotencyKey([
       user.id, organizationId, customerId, ticketId, conversationId,
     ], requestedIdempotencyKey)
-    const { data: persisted, error: persistenceError } = await supabase.rpc('record_recalliq_message', {
-      p_organisation_id: organizationId,
-      p_customer_id: customerId,
-      p_ticket_id: ticketId,
-      p_conversation_id: conversationId,
-      p_message: message,
-      p_idempotency_key: idempotencyKey,
+    const { data: persisted, error: persistenceError } = await recordRecallIqMessage({
+      actorUserId: user.id,
+      organisationId,
+      customerId,
+      ticketId,
+      conversationId,
+      message,
+      idempotencyKey,
     })
     if (persistenceError) {
       const safe = safeDatabaseError(persistenceError)
