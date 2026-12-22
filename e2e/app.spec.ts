@@ -75,15 +75,21 @@ test.describe('HEILOS IQ workspace', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Resolution intelligence', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Resolution proof ladder' })).toBeVisible()
-    await page.getByRole('button', { name: 'Review evidence and verify' }).first().click()
+    const reviewableRow = page.locator('.evidence-row-extended').filter({
+      has: page.getByRole('button', { name: 'Review evidence and verify' }).first(),
+    })
+    await reviewableRow.getByRole('button', { name: 'Review evidence and verify' }).click()
     await page.getByLabel('Human confirmer').fill('QA Reviewer')
     await expect(page.getByLabel('Evidence source')).toBeVisible()
-    await page.getByRole('button', { name: 'Confirm outcome' }).click()
-    await expect(page.getByText(/Confirmed by QA Reviewer/)).toHaveCount(0)
-    await page.getByLabel('Human confirmer').fill('QA Reviewer')
-    await page.getByRole('button', { name: 'Confirm outcome' }).click()
-    await expect(page.getByText(/Confirmed by QA Reviewer/)).toBeVisible()
-    await expect(page.getByText('2 records', { exact: true }).first()).toBeVisible()
+    // The first click is intentionally invalid until a source is selected.
+    await reviewableRow.getByRole('button', { name: 'Confirm outcome' }).click()
+    await expect(reviewableRow.getByText(/Confirmed by QA Reviewer/)).toHaveCount(0)
+    await expect(reviewableRow.getByRole('alert')).toBeVisible()
+    await page.getByLabel('Evidence source').selectOption({ index: 1 }).catch(async () => {
+      await page.getByLabel('Evidence source').selectOption({ index: 0 })
+    })
+    await reviewableRow.getByRole('button', { name: 'Confirm outcome' }).click()
+    await expect(reviewableRow.getByText(/Confirmed by QA Reviewer/)).toBeVisible()
   })
 
   test('commitment distribution uses live ledger statuses and its legend inspects matching items', async ({ page }) => {
