@@ -1,3 +1,4 @@
+import 'server-only'
 import { createClient } from '@neon/neon-js'
 import { auth, assertNeonAuthConfigured } from '@/lib/auth/server'
 
