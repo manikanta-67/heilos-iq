@@ -42,6 +42,16 @@ async function handleMutation(
         if (!emailField.valid || !emailField.value) {
           return jsonError('INVALID_EMAIL', 'Enter a valid email address.', 400)
         }
+        const password = body.password
+        if (typeof password !== 'string' || password.length < (action === 'sign-up' ? 10 : 1) || password.length > 1_024) {
+          return jsonError('INVALID_PASSWORD', action === 'sign-up' ? 'Use a password containing at least 10 characters.' : 'Enter your password.', 400)
+        }
+        if (action === 'sign-up') {
+          const name = typeof body.name === 'string' ? body.name.trim() : ''
+          if (name.length < 2 || name.length > 120) {
+            return jsonError('INVALID_NAME', 'Enter a name between 2 and 120 characters.', 400)
+          }
+        }
         const limited = await authRateLimitResponse(action, emailField.value, request as NextRequest)
         if (limited) return limited
       }
