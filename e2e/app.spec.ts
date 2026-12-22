@@ -27,7 +27,7 @@ test.describe('HEILOS IQ workspace', () => {
     await expect(page.locator('.graph-node-commitment')).toHaveCount(2)
     await page.getByLabel('Search graph nodes').fill('RI-2048')
     await expect(page.getByRole('button', { name: /Case: RI-2048/ })).toBeVisible()
-    await expect(page.getByText('has case', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /has case RI-2048/ })).toBeVisible()
     await page.getByLabel('Search graph nodes').fill('')
     await page.getByRole('button', { name: 'Attempts', exact: true }).click()
     await expect(page.locator('.graph-node-attempt')).toHaveCount(2)
