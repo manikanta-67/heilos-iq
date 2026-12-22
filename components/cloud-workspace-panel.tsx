@@ -1,5 +1,7 @@
 'use client'
 
+import { authClient } from '@/lib/auth/client'
+
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   AlertCircle, ArrowDownToLine, Building2, CheckCircle2, Cloud,
@@ -12,7 +14,7 @@ type Organization = { id: string; name: string; slug: string; timezone: string; 
 type CloudCustomer = { id: string; organization_id: string; display_name: string; email: string | null; phone: string | null; created_at: string }
 type MemoryOperation = { id: string; organization_id: string; operation_type: string; source_type: string; source_record_id: string; status: string; attempt_count: number; next_attempt_at: string | null; last_error_code: string | null; created_at: string; completed_at: string | null }
 type ApiObject = Record<string, unknown>
-type CloudReadiness = { schemaReady: boolean; rlsReady: boolean; schemaProbeAvailable: boolean; schemaVersion: string | null; tables: Record<string, boolean>; functions: Record<string, boolean>; rowLevelSecurity: Record<string, boolean>; integrations: { supabaseServiceRole: boolean; hindsightCredentials: boolean; memoryWorkerToken: boolean; geminiApiKey: boolean; geminiModelConfigured?: boolean }; workerScheduling: string }
+type CloudReadiness = { schemaReady: boolean; rlsReady: boolean; schemaProbeAvailable: boolean; schemaVersion: string | null; tables: Record<string, boolean>; functions: Record<string, boolean>; rowLevelSecurity: Record<string, boolean>; integrations: { neonDatabase: boolean; hindsightCredentials: boolean; memoryWorkerToken: boolean; geminiApiKey: boolean; geminiModelConfigured?: boolean }; workerScheduling: string }
 
 async function readApiResponse(response: Response): Promise<ApiObject> {
   const contentType = response.headers.get('content-type') ?? ''
@@ -41,7 +43,7 @@ async function apiRequest(path: string, init: RequestInit = {}) {
   let response = await sendApiRequest(path, init)
   // A request made with a near-expired cookie may race the session bootstrap.
   // Ask the server to refresh its HttpOnly cookie once, then replay the exact request
-  // only when Supabase confirms the refreshed session. The browser never sees a token.
+  // only when the server confirms the current session. The browser never sees a token.
   if (response.status === 401 && !path.startsWith('/api/auth/')) {
     const sessionResponse = await sendApiRequest('/api/auth/session')
     if (sessionResponse.ok) {
@@ -165,7 +167,7 @@ export function CloudWorkspacePanel() {
         tables: status.tables && typeof status.tables === 'object' ? status.tables as Record<string, boolean> : {},
         functions: status.functions && typeof status.functions === 'object' ? status.functions as Record<string, boolean> : {},
         rowLevelSecurity: status.rowLevelSecurity && typeof status.rowLevelSecurity === 'object' ? status.rowLevelSecurity as Record<string, boolean> : {},
-        integrations: status.integrations && typeof status.integrations === 'object' ? status.integrations as CloudReadiness['integrations'] : { supabaseServiceRole: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false, geminiModelConfigured: false },
+        integrations: status.integrations && typeof status.integrations === 'object' ? status.integrations as CloudReadiness['integrations'] : { neonDatabase: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false, geminiModelConfigured: false },
         workerScheduling: typeof status.workerScheduling === 'string' ? status.workerScheduling : 'not_verifiable_from_application_environment',
       }
       setCloudReadiness(readiness)
@@ -222,13 +224,10 @@ export function CloudWorkspacePanel() {
     event.preventDefault()
     setBusy(true); setError(''); setNotice('')
     try {
-      const path = mode === 'sign-in' ? '/api/auth/sign-in' : '/api/auth/sign-up'
-      const result = await apiRequest(path, { method: 'POST', body: JSON.stringify({ email, password, ...(mode === 'sign-up' ? { displayName } : {}) }) })
-      if (result.confirmationRequired === true) {
-        setNotice('Account created. Confirm your email, then sign in to continue.')
-        setMode('sign-in'); setPassword('')
-        return
-      }
+      const result = mode === 'sign-in'
+        ? await authClient.signIn.email({ email: email.trim(), password })
+        : await authClient.signUp.email({ email: email.trim(), password, name: displayName.trim() })
+      if (result.error) throw new Error(result.error.message || 'Authentication could not be completed.')
       await loadSession()
       setPassword('')
       setNotice(mode === 'sign-in' ? 'Secure cloud session established.' : 'Account created and signed in.')
@@ -243,7 +242,8 @@ export function CloudWorkspacePanel() {
     recallRequestRef.current += 1
     setBusy(true); setError(''); setNotice('')
     try {
-      await apiRequest('/api/auth/sign-out', { method: 'POST', body: '{}' })
+      const signedOut = await authClient.signOut()
+      if (signedOut.error) throw new Error(signedOut.error.message || 'Sign out could not be completed.')
       recallRequestRef.current += 1
       sessionUserIdRef.current = null
       activeOrganizationRef.current = ''
@@ -279,7 +279,7 @@ export function CloudWorkspacePanel() {
       await apiRequest('/api/customers', { method: 'POST', body: JSON.stringify({ organizationId, displayName: customerName, email: customerEmail, phone: customerPhone }) })
       setCustomerName(''); setCustomerEmail(''); setCustomerPhone('')
       await loadCustomers(organizationId)
-      setNotice('Customer saved to the selected Supabase organisation.')
+      setNotice('Customer saved to the selected Neon organisation.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Customer could not be saved.') }
     finally { setBusy(false) }
   }
@@ -352,8 +352,8 @@ export function CloudWorkspacePanel() {
 
   if (!session) {
     return <section className="cloud-panel">
-    <div className="cloud-hero"><div className="cloud-hero-icon"><Cloud size={22} /></div><div><span className="eyebrow-small">SUPABASE AUTH · SERVER-VERIFIED SESSION</span><h3>Connect your organisation</h3><p>Sign in to access tenant-scoped customer records and the real memory-retention workflow. Credentials and tokens stay on the server; the browser receives only an HttpOnly session cookie.</p></div></div>
-    <div className="cloud-demo-boundary"><ShieldCheck size={17} /><div><strong>Two separate data modes</strong><p>Your existing 13 workspaces remain a clearly labelled local demo. This panel operates on authenticated Supabase records. Signing in does not silently relabel local sample records as production data.</p></div></div>
+    <div className="cloud-hero"><div className="cloud-hero-icon"><Cloud size={22} /></div><div><span className="eyebrow-small">NEON AUTH · SERVER-VERIFIED SESSION</span><h3>Connect your organisation</h3><p>Sign in to access tenant-scoped customer records and the real memory-retention workflow. Credentials and tokens stay on the server; the browser receives only an HttpOnly session cookie.</p></div></div>
+    <div className="cloud-demo-boundary"><ShieldCheck size={17} /><div><strong>Two separate data modes</strong><p>Your existing 13 workspaces remain a clearly labelled local demo. This panel operates on authenticated Neon records. Signing in does not silently relabel local sample records as production data.</p></div></div>
     <form className="cloud-auth-form" onSubmit={handleAuth}>
       {mode === 'sign-up' && <Field label="Your name"><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" required minLength={2} maxLength={120} placeholder="Full name" /></Field>}
       <Field label="Work email"><input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" required maxLength={254} placeholder="you@company.com" /></Field>
