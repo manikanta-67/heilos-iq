@@ -107,6 +107,9 @@ if (exists('.env') || exists('.env.local')) errors.push('private .env files must
 
 const http = includes('lib/server/http.ts', ['request.body?.getReader()', 'maximumBytes', 'content-type'])
 const auth = includes('lib/server/auth.ts', ['assertNeonAuthConfigured()', 'auth.getSession()', 'auth.token as unknown as', 'tokenMethod()', 'NEON_DATA_API_URL'])
+const authServer = read('lib/auth/server.ts')
+if (!authServer.includes('NEXT_PUBLIC_NEON_AUTH_URL') || !authServer.includes('NEON_AUTH_BROWSER_URL_MISMATCH')) errors.push('Neon browser and server Auth URLs must be configured identically')
+if (!includes('proxy.ts', ['auth.middleware(', "publicRoutes: ['/']"])) errors.push('Neon Auth session middleware must run for the public app page')
 if (!auth.includes("typeof user.id !== 'string'")) errors.push('Neon session identity must reject missing user ids')
 if (!auth.includes('getToken: async () => accessToken')) errors.push('Neon Data API queries must receive the authenticated user JWT')
 if (!http.includes('sec-fetch-site')) errors.push('same-origin validation must reject cross-site fetch metadata')
