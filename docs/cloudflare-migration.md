@@ -6,7 +6,7 @@ This branch is an isolated hosting migration. It does not change the live Render
 
 - Runs the existing Next.js 16 App Router application using the Cloudflare OpenNext adapter.
 - Keeps the Next.js API routes, server rendering, and existing Neon/Gemini/Hindsight integration code in the app.
-- Uses Web Crypto in `proxy.ts` so the request proxy does not import Node.js crypto APIs.
+- Uses Web Crypto in `middleware.ts` so the request middleware does not import Node.js crypto APIs.
 - Builds and validates on GitHub Actions. It deploys only when both Cloudflare credentials are added.
 
 ## One-time deployment credentials

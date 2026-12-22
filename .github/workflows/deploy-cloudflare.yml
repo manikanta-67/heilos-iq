@@ -9,7 +9,7 @@ on:
       - 'lib/**'
       - 'public/**'
       - 'styles/**'
-      - 'proxy.ts'
+      - 'middleware.ts'
       - 'next.config.mjs'
       - 'package.json'
       - 'pnpm-lock.yaml'
@@ -61,6 +61,42 @@ jobs:
         run: |
           set -euo pipefail
           pnpm exec opennextjs-cloudflare build
+
+          # Start the built Worker locally and smoke-test the public app and health route.
+          pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8787 --log-level error > /tmp/heilos-iq-worker.log 2>&1 &
+          WORKER_PID=$!
+          cleanup() {
+            kill "$WORKER_PID" 2>/dev/null || true
+            wait "$WORKER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          READY=0
+          for attempt in $(seq 1 45); do
+            if curl --silent --show-error --fail http://127.0.0.1:8787/api/health --output /tmp/heilos-iq-health.json; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+
+          if [[ "$READY" != "1" ]]; then
+            echo "::error::Cloudflare Worker did not pass its health check."
+            cat /tmp/heilos-iq-worker.log
+            exit 1
+          fi
+
+          node -e "const h=require('/tmp/heilos-iq-health.json'); if(h.ok!==true || h.service!=='heilos-iq') { console.error(h); process.exit(1) }"
+
+          HTTP_STATUS=$(curl --silent --show-error --output /tmp/heilos-iq-home.html --write-out '%{http_code}' http://127.0.0.1:8787/)
+          if [[ "$HTTP_STATUS" != "200" ]] || ! grep -q "HEILOS IQ" /tmp/heilos-iq-home.html; then
+            echo "::error::HEILOS IQ homepage smoke test failed (HTTP $HTTP_STATUS)."
+            cat /tmp/heilos-iq-worker.log
+            exit 1
+          fi
+
+          echo "Cloudflare Worker smoke tests passed: / and /api/health."
+
           if [[ -n "${CLOUDFLARE_API_TOKEN:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
             pnpm exec opennextjs-cloudflare deploy
           else

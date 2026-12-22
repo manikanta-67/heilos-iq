@@ -6,12 +6,12 @@ import { isAllowedPreviewOrigin } from '@/lib/server/http'
 const MAX_API_BODY_BYTES = 20_000
 
 /**
- * Edge-facing request firewall and nonce/session proxy.
- * Uses Web Crypto so the proxy does not depend on Node.js middleware APIs.
+ * Edge-compatible request firewall and nonce/session middleware.
+ * Uses Web Crypto APIs so the middleware stays compatible with Cloudflare Workers.
  * This is defense-in-depth; auth, tenant permissions and rate limits are also
  * enforced in Route Handlers and PostgreSQL. It is not a substitute for WAF.
  */
-export async function proxy(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const requestId = crypto.randomUUID()
   const isDevelopment = process.env.NODE_ENV === 'development'
   const nonceBytes = crypto.getRandomValues(new Uint8Array(24))
