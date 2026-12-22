@@ -38,14 +38,13 @@ export async function getAuthenticatedContext() {
   if (typeof tokenMethod !== 'function') throw new Error('NEON_AUTH_TOKEN_METHOD_UNAVAILABLE')
 
   const { data, error } = await tokenMethod()
-  if (error || typeof data?.token !== 'string' || !data.token.trim()) {
-    throw new Error('NEON_AUTH_TOKEN_UNAVAILABLE')
-  }
+  const accessToken = typeof data?.token === 'string' ? data.token.trim() : ''
+  if (error || !accessToken) throw new Error('NEON_AUTH_TOKEN_UNAVAILABLE')
 
   const supabase = createClient({
     dataApi: {
       url: dataApiUrl,
-      getToken: async () => data.token,
+      getToken: async () => accessToken,
     },
   })
   return { supabase, user }
