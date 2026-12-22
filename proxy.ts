@@ -1,14 +1,21 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
+import { auth } from '@/lib/auth/server'
 import { buildContentSecurityPolicy } from '@/lib/security-policy.mjs'
 import { isAllowedPreviewOrigin } from '@/lib/server/http'
 
 const MAX_API_BODY_BYTES = 20_000
+const neonAuthMiddleware = auth.middleware({
+  // The main application is a public demo with an authenticated cloud workspace
+  // inside Settings. Protected API handlers enforce identity and tenant access.
+  loginUrl: '/',
+  publicRoutes: ['/'],
+})
 
 /**
- * Edge-facing request firewall and nonce/session proxy.
- * This is defense-in-depth; auth, tenant permissions and rate limits are also
- * enforced in Route Handlers and PostgreSQL. It is not a substitute for WAF.
+ * Edge-facing request firewall and Neon Auth session middleware.
+ * API handlers still enforce identity, tenant permissions and rate limits;
+ * this proxy is defense-in-depth and is not a substitute for a WAF.
  */
 export async function proxy(request: NextRequest) {
   const requestId = randomUUID()
@@ -41,7 +48,22 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set('x-request-id', requestId)
   requestHeaders.set('Content-Security-Policy', contentSecurityPolicy)
 
-  let response = NextResponse.next({ request: { headers: requestHeaders } })
+  let response: NextResponse
+  if (isApi) {
+    response = NextResponse.next({ request: { headers: requestHeaders } })
+  } else {
+    try {
+      // Keep / publicly accessible for the local demo and cloud sign-in panel.
+      // Neon Auth still refreshes the signed session-data cookie when available.
+      const authRequest = new NextRequest(request, { headers: requestHeaders })
+      response = await neonAuthMiddleware(authRequest)
+    } catch {
+      // A transient identity-provider outage must not take down the public demo.
+      // Protected API routes independently fail closed on session validation.
+      response = NextResponse.next({ request: { headers: requestHeaders } })
+    }
+  }
+
   response.headers.set('Content-Security-Policy', contentSecurityPolicy)
   response.headers.set('X-Request-ID', requestId)
   if (request.headers.get('accept')?.includes('text/html') || isApi) {
