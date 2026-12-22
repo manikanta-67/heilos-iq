@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: heilos-iq-${{ github.workflow }}-${{ github.ref }}
@@ -22,7 +22,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: true
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -37,6 +37,16 @@ jobs:
 
       - name: Install dependencies and generate a fresh lockfile
         run: pnpm install --no-frozen-lockfile
+      - name: Commit the regenerated lockfile on the in-repository repair branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'repair/neon-production-cutover'
+        run: |
+          if ! git diff --quiet -- pnpm-lock.yaml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pnpm-lock.yaml
+            git commit -m "chore(deps): update pnpm lockfile"
+            git push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi
 
       - name: Upload the generated lockfile for review
         if: always()
