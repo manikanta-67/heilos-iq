@@ -107,7 +107,7 @@ if (exists('.env') || exists('.env.local')) errors.push('private .env files must
 
 const http = includes('lib/server/http.ts', ['request.body?.getReader()', 'maximumBytes', 'content-type'])
 const auth = includes('lib/server/auth.ts', ['assertNeonAuthConfigured()', 'auth.getSession()', 'auth.token()', 'NEON_DATA_API_URL'])
-if (!auth.includes('typeof user.id === \'string\'')) errors.push('Neon session identity must have a verified user id')
+if (!auth.includes("typeof user.id !== 'string'")) errors.push('Neon session identity must reject missing user ids')
 if (!auth.includes('getToken: async () => data.token')) errors.push('Neon Data API queries must receive the authenticated user JWT')
 if (!http.includes('sec-fetch-site')) errors.push('same-origin validation must reject cross-site fetch metadata')
 const rate = includes('lib/server/rate-limit.ts', ['timingSafeEqual', 'createHash', 'consumeNeonRateLimit', "TRUST_CF_CONNECTING_IP === 'true'"])
