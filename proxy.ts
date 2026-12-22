@@ -56,7 +56,15 @@ export async function proxy(request: NextRequest) {
       // Keep / publicly accessible for the local demo and cloud sign-in panel.
       // Neon Auth still refreshes the signed session-data cookie when available.
       const authRequest = new NextRequest(request, { headers: requestHeaders })
-      response = await neonAuthMiddleware(authRequest)
+      const authResponse = await neonAuthMiddleware(authRequest)
+
+      // Preserve Next's forwarded request headers (CSP nonce and request ID)
+      // while copying only the refreshed HttpOnly auth cookies from Neon.
+      response = NextResponse.next({ request: { headers: requestHeaders } })
+      for (const cookie of authResponse.cookies.getAll()) {
+        const { name, value, ...options } = cookie
+        response.cookies.set(name, value, options)
+      }
     } catch {
       // A transient identity-provider outage must not take down the public demo.
       // Protected API routes independently fail closed on session validation.
