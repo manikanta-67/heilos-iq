@@ -58,6 +58,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Use same-origin /api routes on Cloudflare, never the old Render URL.
+          NEXT_PUBLIC_API_BASE_URL: ''
         run: |
           set -euo pipefail
           pnpm exec opennextjs-cloudflare build
