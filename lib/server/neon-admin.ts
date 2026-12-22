@@ -53,8 +53,8 @@ export async function checkNeonConnection(): Promise<boolean> {
 }
 
 export async function consumeNeonRateLimit(key: string, maximum: number, windowSeconds: number) {
-  if (!/^[a-f0-9]{64}$/i.test(key) || !Number.isInteger(maximum) || maximum < 1
-    || !Number.isInteger(windowSeconds) || windowSeconds < 1) {
+  if (!/^[a-f0-9]{64}$/i.test(key) || !Number.isInteger(maximum) || maximum < 1 || maximum > 10_000
+    || !Number.isInteger(windowSeconds) || windowSeconds < 1 || windowSeconds > 86_400) {
     throw new Error('INVALID_RATE_LIMIT_ARGUMENTS')
   }
   const rows = await queryNeon<{ allowed: boolean; remaining: number; reset_at: Date | string }>(
