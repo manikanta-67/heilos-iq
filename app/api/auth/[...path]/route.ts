@@ -7,12 +7,20 @@ import { parseOptionalEmail } from '@/lib/server/api-validation.mjs'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+type AuthRouteContext = {
+  params: Promise<{ path: string[] }>
+}
+
 function handlers() {
   assertNeonAuthConfigured()
   return auth.handler()
 }
 
-async function handleMutation(request: Request, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE') {
+async function handleMutation(
+  request: Request,
+  context: AuthRouteContext,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+) {
   try {
     if (!requireSameOrigin(request as NextRequest)) {
       return jsonError('CSRF_REJECTED', 'The request origin could not be verified.', 403)
@@ -34,34 +42,34 @@ async function handleMutation(request: Request, method: 'POST' | 'PUT' | 'PATCH'
         if (!emailField.valid || !emailField.value) {
           return jsonError('INVALID_EMAIL', 'Enter a valid email address.', 400)
         }
-        const limited = await authRateLimitResponse(action, emailField.value, request as NextRequest)
+        const limited = await authRateLimitResponse(action, emailField.value, request)
         if (limited) return limited
       }
     }
 
-    return await handlers()[method](request)
+    return await handlers()[method](request, context)
   } catch {
     return jsonError('AUTH_SERVICE_UNAVAILABLE', 'The authentication service is temporarily unavailable. Please retry.', 503)
   }
 }
 
-export async function GET(request: Request) {
-  try { return await handlers().GET(request) }
+export async function GET(request: Request, context: AuthRouteContext) {
+  try { return await handlers().GET(request, context) }
   catch { return jsonError('AUTH_SERVICE_UNAVAILABLE', 'The authentication service is temporarily unavailable. Please retry.', 503) }
 }
 
-export async function POST(request: Request) {
-  return handleMutation(request, 'POST')
+export async function POST(request: Request, context: AuthRouteContext) {
+  return handleMutation(request, context, 'POST')
 }
 
-export async function PUT(request: Request) {
-  return handleMutation(request, 'PUT')
+export async function PUT(request: Request, context: AuthRouteContext) {
+  return handleMutation(request, context, 'PUT')
 }
 
-export async function PATCH(request: Request) {
-  return handleMutation(request, 'PATCH')
+export async function PATCH(request: Request, context: AuthRouteContext) {
+  return handleMutation(request, context, 'PATCH')
 }
 
-export async function DELETE(request: Request) {
-  return handleMutation(request, 'DELETE')
+export async function DELETE(request: Request, context: AuthRouteContext) {
+  return handleMutation(request, context, 'DELETE')
 }
