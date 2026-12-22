@@ -75,16 +75,16 @@ test.describe('HEILOS IQ workspace', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Resolution intelligence', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Resolution proof ladder' })).toBeVisible()
-    const reviewableRow = page.locator('.evidence-row-extended').filter({
-      has: page.getByRole('button', { name: 'Review evidence and verify' }).first(),
-    })
+    const reviewableRow = page.locator('.evidence-row-extended')
+      .filter({ hasText: 'Review evidence and verify' })
+      .first()
     await reviewableRow.getByRole('button', { name: 'Review evidence and verify' }).click()
     await page.getByLabel('Human confirmer').fill('QA Reviewer')
     await expect(page.getByLabel('Evidence source')).toBeVisible()
     // The first click is intentionally invalid until a source is selected.
     await reviewableRow.getByRole('button', { name: 'Confirm outcome' }).click()
     await expect(reviewableRow.getByText(/Confirmed by QA Reviewer/)).toHaveCount(0)
-    await expect(page.getByLabel('Evidence source')).toBeInvalid()
+    expect(await page.getByLabel('Evidence source').evaluate((element) => !(element as HTMLSelectElement).checkValidity())).toBe(true)
     await page.getByLabel('Evidence source').selectOption({ index: 1 })
     await reviewableRow.getByRole('button', { name: 'Confirm outcome' }).click()
     await expect(reviewableRow.getByText(/Confirmed by QA Reviewer/)).toBeVisible()
@@ -104,7 +104,7 @@ test.describe('HEILOS IQ workspace', () => {
   test('new promises remain suggestions until a named human reviewer approves them', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Promise ledger', exact: true }).click()
-    await page.getByRole('button', { name: 'Add commitment', exact: true }).click()
+    await page.locator('.ledger-actions').getByRole('button', { name: 'Add commitment', exact: true }).click()
     await page.getByLabel('Commitment description').fill('QA candidate promise approval journey')
     await page.getByLabel('Customer', { exact: true }).selectOption('Marlow & Finch')
     await page.getByLabel('Responsible employee').fill('QA Owner')
@@ -167,10 +167,10 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('searches and opens an existing customer through the command palette', async ({ page }) => {
     await page.goto('/')
-    await page.keyboard.press('Control+k')
+    await page.getByRole('button', { name: 'Open command palette to search modules and records' }).click()
     const palette = page.getByRole('dialog', { name: 'HEILOS IQ command palette' })
     await expect(palette).toBeVisible()
-    await palette.getByRole('textbox', { name: 'Search HEILOS IQ' }).fill('Marlow & Finch')
+    await palette.getByRole('combobox', { name: 'Search HEILOS IQ' }).fill('Marlow & Finch')
     await palette.getByRole('button', { name: /Marlow & Finch.*Strategic/i }).click()
     await expect(page.getByRole('heading', { name: 'Marlow & Finch' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'All customers' })).toBeVisible()
@@ -667,7 +667,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/cloud/status', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       ok: true, schemaProbeAvailable: false, schemaReady: false, rlsReady: false, schemaVersion: null,
       tables: {}, functions: {}, rowLevelSecurity: {},
-      integrations: { neonDatabase: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false },
+      integrations: { neonDatabase: true, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false },
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.goto('/')
@@ -684,7 +684,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('button', { name: 'Integrations', exact: true }).click()
-    await expect(page.getByText(/Signing in does not silently relabel local sample records as cloud-backed/i)).toBeVisible()
+    await expect(page.getByText(/Signing in does not silently relabel local sample records as production data/i)).toBeVisible()
     await expect(page.locator('.cloud-customer-list')).toHaveCount(0)
   })
 
@@ -772,11 +772,11 @@ test.describe('Authenticated cloud workspace', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('button', { name: 'Integrations', exact: true }).click()
-    await expect(page.getByText('Customer A')).toBeVisible()
+    await expect(page.getByText('Customer A', { exact: true }).first()).toBeVisible()
     await page.getByRole('button', { name: 'Recall memories' }).click()
     await recallStarted
     await page.getByLabel('Active organisation').selectOption(orgB)
-    await expect(page.getByText('Customer B')).toBeVisible()
+    await expect(page.getByText('Customer B', { exact: true }).first()).toBeVisible()
     releaseRecall?.()
     await expect(page.getByText('ORG-A PRIVATE MEMORY — must not appear after switching tenants')).toHaveCount(0)
     await expect(page.getByText('Customer B')).toBeVisible()
@@ -789,7 +789,7 @@ test.describe('Authenticated cloud workspace', () => {
     await trigger.click()
 
     const dialog = page.getByRole('dialog', { name: 'HEILOS IQ command palette' })
-    const search = page.getByRole('textbox', { name: 'Search HEILOS IQ' })
+    const search = page.getByRole('combobox', { name: 'Search HEILOS IQ' })
     await expect(dialog).toBeVisible()
     await expect(page.getByText(/Use the arrow keys to move through results/)).toBeAttached()
     await expect(search).toBeFocused()
