@@ -13,6 +13,7 @@ on:
       - 'next.config.mjs'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - 'wrangler.jsonc'
       - 'open-next.config.ts'
       - '.github/workflows/deploy-cloudflare.yml'
@@ -51,7 +52,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install pinned Cloudflare build tools for this CI run
-        run: pnpm add --save-dev @opennextjs/cloudflare@1.21.2 wrangler@4.176.2
+        run: pnpm add --save-dev --allow-build=esbuild --allow-build=workerd @opennextjs/cloudflare@1.21.2 wrangler@4.176.2
 
       - name: Build and deploy, or build-check until credentials are added
         env:
