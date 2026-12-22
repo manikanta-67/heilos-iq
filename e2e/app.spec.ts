@@ -85,9 +85,7 @@ test.describe('HEILOS IQ workspace', () => {
     await reviewableRow.getByRole('button', { name: 'Confirm outcome' }).click()
     await expect(reviewableRow.getByText(/Confirmed by QA Reviewer/)).toHaveCount(0)
     await expect(reviewableRow.getByRole('alert')).toBeVisible()
-    await page.getByLabel('Evidence source').selectOption({ index: 1 }).catch(async () => {
-      await page.getByLabel('Evidence source').selectOption({ index: 0 })
-    })
+    await page.getByLabel('Evidence source').selectOption({ index: 0 })
     await reviewableRow.getByRole('button', { name: 'Confirm outcome' }).click()
     await expect(reviewableRow.getByText(/Confirmed by QA Reviewer/)).toBeVisible()
   })
