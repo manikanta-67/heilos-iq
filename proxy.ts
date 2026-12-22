@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth/server'
 import { buildContentSecurityPolicy } from '@/lib/security-policy.mjs'
 import { isAllowedPreviewOrigin } from '@/lib/server/http'
