@@ -5,7 +5,10 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const neonAuthConfigured = Boolean(process.env.NEON_AUTH_BASE_URL?.trim() && process.env.NEON_AUTH_COOKIE_SECRET?.trim())
+  const serverAuthUrl = process.env.NEON_AUTH_BASE_URL?.trim()
+  const browserAuthUrl = process.env.NEXT_PUBLIC_NEON_AUTH_URL?.trim()
+  const neonAuthConfigured = Boolean(serverAuthUrl && browserAuthUrl === serverAuthUrl
+    && (process.env.NEON_AUTH_COOKIE_SECRET?.trim().length ?? 0) >= 32)
   const databaseConfigured = Boolean(process.env.DATABASE_URL?.trim())
   const dataApiConfigured = Boolean(process.env.NEON_DATA_API_URL?.trim())
   const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim() && process.env.GEMINI_MODEL?.trim())
@@ -26,6 +29,7 @@ export async function GET() {
     timestamp: new Date().toISOString(),
     integrations: {
       neonAuthConfigured,
+      browserAuthUrlConfigured: Boolean(browserAuthUrl && browserAuthUrl === serverAuthUrl),
       databaseConfigured,
       databaseReachable,
       dataApiConfigured,
