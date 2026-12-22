@@ -663,7 +663,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/cloud/status', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       ok: true, schemaProbeAvailable: false, schemaReady: false, rlsReady: false, schemaVersion: null,
       tables: {}, functions: {}, rowLevelSecurity: {},
-      integrations: { supabaseServiceRole: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false },
+      integrations: { neonDatabase: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false },
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.goto('/')
@@ -693,7 +693,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/cloud/status', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       ok: true, schemaProbeAvailable: true, schemaReady: true, rlsReady: true, schemaVersion: '202612190004',
       tables: {}, functions: {}, rowLevelSecurity: {},
-      integrations: { supabaseServiceRole: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false },
+      integrations: { neonDatabase: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false },
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.route('**/api/organizations', async (route) => {
@@ -741,7 +741,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/cloud/status', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       ok: true, schemaProbeAvailable: true, schemaReady: true, rlsReady: true, schemaVersion: '202612190004',
       tables: {}, functions: {}, rowLevelSecurity: {},
-      integrations: { supabaseServiceRole: false, hindsightCredentials: true, memoryWorkerToken: false, geminiApiKey: false },
+      integrations: { neonDatabase: false, hindsightCredentials: true, memoryWorkerToken: false, geminiApiKey: false },
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.route('**/api/organizations', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, organizations: [
