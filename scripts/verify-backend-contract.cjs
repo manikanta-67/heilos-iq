@@ -98,7 +98,7 @@ if (/create\s+table\s+public\.(organizations|organization_members|support_cases|
 
 const env = read('.env.example')
 for (const variable of [
-  'NEON_AUTH_BASE_URL=', 'NEON_AUTH_COOKIE_SECRET=', 'DATABASE_URL=', 'NEON_DATA_API_URL=',
+  'NEON_AUTH_BASE_URL=', 'NEXT_PUBLIC_NEON_AUTH_URL=', 'NEON_AUTH_COOKIE_SECRET=', 'DATABASE_URL=', 'NEON_DATA_API_URL=',
   'GEMINI_API_KEY=', 'GEMINI_MODEL=', 'HINDSIGHT_BASE_URL=', 'HINDSIGHT_API_KEY=', 'HINDSIGHT_ENABLE_TENANT_MEMORY=false',
   'MEMORY_WORKER_TOKEN=', 'TRUST_CF_CONNECTING_IP=false', 'HINDSIGHT_ALLOWED_HOSTS=',
 ]) if (!env.includes(variable)) errors.push(`.env.example missing ${variable}`)
