@@ -48,8 +48,53 @@ export async function withNeonTransaction<T>(work: (client: PoolClient) => Promi
 }
 
 export async function checkNeonConnection(): Promise<boolean> {
-  const rows = await queryNeon<{ ok: number }>('select 1 as ok')
-  return rows[0]?.ok === 1
+  // A successful TCP/SQL round trip is not enough: verify the app's production
+  // schema, tenant-scoped RLS, and every RPC used by authenticated workflows.
+  const rows = await queryNeon<{
+    organisations_ready: boolean
+    customers_ready: boolean
+    tickets_ready: boolean
+    messages_ready: boolean
+    rls_ready: boolean
+    core_rpcs_ready: boolean
+    rate_limit_rpc_ready: boolean
+    memory_worker_rpcs_ready: boolean
+  }>(`
+    select
+      to_regclass('public.organisations') is not null as organisations_ready,
+      to_regclass('public.customers') is not null as customers_ready,
+      to_regclass('public.tickets') is not null as tickets_ready,
+      to_regclass('public.messages') is not null as messages_ready,
+      (
+        select count(*) = 15
+          from pg_catalog.pg_class c
+          join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public'
+           and c.relkind = 'r'
+           and c.relname = any(array[
+             'audit_events', 'commitments', 'conversations', 'customer_memory_banks',
+             'customers', 'memory_operations', 'messages', 'organisation_members',
+             'organisations', 'recalliq_api_idempotency', 'recalliq_api_rate_limits',
+             'recalliq_hindsight_outbox', 'resolutions', 'ticket_events', 'tickets'
+           ])
+           and c.relrowsecurity
+      ) as rls_ready,
+      (
+        to_regprocedure('public.recalliq_cloud_readiness()') is not null
+        and to_regprocedure('public.recalliq_create_organisation(text,text,text)') is not null
+        and to_regprocedure('public.recalliq_create_customer(uuid,text,text,text,text)') is not null
+        and to_regprocedure('public.recalliq_create_ticket(uuid,uuid,text,text,text,text)') is not null
+        and to_regprocedure('public.record_recalliq_message(uuid,uuid,uuid,uuid,text,text)') is not null
+      ) as core_rpcs_ready,
+      to_regprocedure('public.consume_recalliq_rate_limit(text,integer,integer)') is not null as rate_limit_rpc_ready,
+      (
+        to_regprocedure('public.claim_recalliq_hindsight_outbox(integer,text)') is not null
+        and to_regprocedure('public.complete_recalliq_hindsight_outbox(uuid,text)') is not null
+        and to_regprocedure('public.fail_recalliq_hindsight_outbox(uuid,text,text,boolean,timestamptz)') is not null
+      ) as memory_worker_rpcs_ready
+  `)
+  const row = rows[0]
+  return Boolean(row && Object.values(row).every((value) => value === true))
 }
 
 export async function consumeNeonRateLimit(key: string, maximum: number, windowSeconds: number) {
