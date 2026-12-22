@@ -1,107 +1,102 @@
-# Authentication, request flow and deployment
+# HEILOS IQ authentication, cloud API and deployment
 
-## Important deployment boundary
+## Production architecture
 
-`https://manikanta-67.github.io/heilos-iq/` is the static GitHub Pages preview, not the full Next.js server. The Pages build deliberately removes `app/api/` and `proxy.ts` from a temporary build copy. It is useful for the local demonstration workspace, but it cannot execute Supabase Auth handlers, database routes, Gemini requests, or Hindsight workers.
+The production application is a Next.js server on Render. Neon provides Managed Auth and PostgreSQL. Gemini provides answer generation. Hindsight is a separate external memory provider.
 
-Deploy the repository as a server-capable Next.js application to use the live integrations. The root `next.config.mjs` is the full application configuration; the Pages builder creates a separate temporary configuration for static export.
+The public static GitHub Pages site is a preview only. It cannot execute the application's server routes, database access, Gemini requests or Hindsight worker. The full application is served from the Render URL.
 
-## Authentication components
+## Authentication
 
-| Component | Responsibility |
+- `@neon/auth/next/server` creates the server-side Managed Auth handler.
+- `app/api/auth/[...path]/route.ts` forwards the supported Better Auth requests to Neon.
+- `@neon/auth/next` is used by the browser sign-in, sign-up and sign-out controls.
+- `app/api/auth/session` returns only a minimal identity summary. It never returns tokens.
+- Protected route handlers independently load the verified Neon session and enforce membership/role and tenant-scoped data access.
+- Neon Auth cookies are managed by the SDK. Keep the application cookie secret server-only.
+
+Neon Managed Auth does not import Supabase password hashes or promise unchanged identity IDs/sessions. Existing users from another auth provider may need to create a Neon account. Do not attempt to migrate or overwrite user credentials.
+
+## Database and tenant security
+
+- `DATABASE_URL` is a server-only pooled Postgres connection string used by narrowly scoped server-side operations and workers.
+- `NEON_DATA_API_URL` is the production branch Data API URL. Authenticated application queries use the current Neon Auth JWT.
+- The `public` application tables use Row Level Security. Route handlers check organisation membership and role before sensitive operations.
+- Server-only rate limiting uses hashed scope keys; raw emails, IP addresses and bearer tokens are not written to the rate-limit table.
+- Message persistence and Hindsight queue insertion happen in one database transaction with tenant checks and idempotency protection.
+- Worker-only queue operations use a server-side Neon connection and a separate high-entropy worker token. Never expose the database URL, cookie secret, Hindsight key or worker token to browser code.
+
+Do not grant browser clients direct access to private queue, idempotency or rate-limit tables. Do not disable RLS to work around a permissions error.
+
+## AI and memory
+
+Gemini requests run only on the server with `GEMINI_API_KEY`, `GEMINI_MODEL` and optional `GEMINI_FALLBACK_MODEL`. Keep provider keys out of `NEXT_PUBLIC_*` variables and source control.
+
+The synthetic Hindsight demo uses a dedicated fictional fixture bank and is separate from tenant/customer memory. Customer memory retention is disabled unless `HINDSIGHT_ENABLE_TENANT_MEMORY=true`. Do not enable tenant memory until retention notice/consent, access controls and the worker schedule have been reviewed.
+
+The Hindsight worker requires:
+- Render secret `MEMORY_WORKER_TOKEN` (at least 32 random bytes).
+- GitHub Actions secret `MEMORY_WORKER_TOKEN` with the same value.
+- GitHub Actions variable `RECALLIQ_BASE_URL` set to the HTTPS Render origin.
+- GitHub Actions variable `RECALLIQ_HINDSIGHT_WORKER_ENABLED=true` (the workflow also checks this flag).
+
+A queued operation is not a completed retention. The worker marks it successful only after the provider confirms retention and the database records completion. Failed work is retried or quarantined.
+
+## Required Render environment
+
+Set these values in the Render service's production environment. Do not put secret values in GitHub source files.
+
+| Variable | Purpose |
 |---|---|
-| `components/cloud-workspace-panel.tsx` | Sign-in/sign-up form, session bootstrap, cloud readiness, organisation and customer selection. Sends same-origin requests to the app API; it does not receive Supabase access or refresh tokens. |
-| `components/workspaces/settings.tsx` | Hosts the Integrations panel inside Settings. Other settings and the sample workspace remain browser-local demo state. |
-| `proxy.ts` | Adds CSP nonce, request ID and security headers; blocks cross-site/non-JSON API mutations; refreshes SSR Supabase cookies on non-API page requests with `auth.getClaims()`. |
-| `lib/supabase/server.ts` | Creates the cookie-bound, publishable-key Supabase client for Route Handlers and server code. Session cookies are written as HttpOnly, SameSite=Lax and Secure in production. |
-| `lib/server/auth.ts` | Calls `supabase.auth.getUser()` to validate the current user with Supabase Auth. It does not authorise users from an unverified `getSession()` object. |
-| `app/api/auth/sign-in/route.ts` | Validates same-origin JSON, applies an account rate limit, calls `signInWithPassword()`, and lets the SSR client set session cookies. |
-| `app/api/auth/sign-up/route.ts` | Validates email/name/password, applies rate limiting, calls `signUp()`; it reports whether email confirmation is required. |
-| `app/api/auth/session/route.ts` | Returns a minimal authenticated/not-authenticated status and display identity, never tokens. |
-| `app/api/auth/sign-out/route.ts` | Validates same-origin request, rate limits, and calls `signOut({ scope: 'local' })`. |
-| `app/api/cloud/status/route.ts` | Requires a verified user and probes the database readiness RPC. |
-| `lib/supabase/admin.ts` | Server-only privileged Supabase client for narrowly scoped worker and provider-mapping operations. Never import it into a Client Component. |
+| `NEON_AUTH_BASE_URL` | Production branch Neon Managed Auth URL |
+| `NEON_AUTH_COOKIE_SECRET` | Random application cookie-signing secret (32+ characters) |
+| `DATABASE_URL` | Neon pooled Postgres connection string (server-only) |
+| `NEON_DATA_API_URL` | Production branch Neon Data API URL |
+| `GEMINI_API_KEY` | Gemini server-side API key |
+| `GEMINI_MODEL` | Primary Gemini model |
+| `GEMINI_FALLBACK_MODEL` | Optional fallback model |
+| `HINDSIGHT_BASE_URL` | Hindsight API origin |
+| `HINDSIGHT_API_KEY` | Hindsight server-side key |
+| `HINDSIGHT_DEMO_BANK_ID` | Dedicated synthetic demo bank identifier |
+| `HINDSIGHT_DEMO_OPERATOR_TOKEN` | High-entropy token for the synthetic demo guard |
+| `PREVIEW_ALLOWED_ORIGINS` | Exact static preview origin; never use a wildcard |
+| `NEXT_PUBLIC_API_BASE_URL` | Public Render API origin used by the static preview |
 
-## Authentication request flow
+Tenant memory and worker processing are opt-in and require the extra worker settings described above.
 
-1. When the Integrations panel opens, `CloudWorkspacePanel` sends `GET /api/auth/session` with same-origin credentials and cache disabled.
-2. The request reaches `proxy.ts`, which applies the request firewall and response security headers. For ordinary page requests, the proxy calls `getClaims()` so refreshed cookies are returned to the browser.
-3. The session Route Handler creates the server Supabase client from request cookies. `getAuthenticatedContext()` calls `auth.getUser()`; a valid user produces a minimal identity response. An absent/invalid session returns `authenticated: false`.
-4. Sign-in posts email/password to `POST /api/auth/sign-in`. The handler checks the request origin and body, rate-limits the account, and invokes Supabase `signInWithPassword()`. The SSR cookie adapter writes the resulting session cookies. The browser receives the success response, not a bearer token.
-5. Sign-up posts to `POST /api/auth/sign-up`. Supabase may require email confirmation. When it returns no session, the UI asks the user to confirm email and then sign in.
-6. After sign-in, the panel requests `GET /api/cloud/status` and `GET /api/organizations`. Each protected route independently verifies the user. Membership, role checks and database Row Level Security (RLS) scope data to the user's organisation.
-7. Sign-out posts to `POST /api/auth/sign-out`. Supabase clears the current local session and the UI discards tenant selections.
+## Health and failure handling
 
-For a protected operation, the application must not trust an organisation or customer ID merely because the browser supplied it. The route verifies the user, organisation membership/role, and related records again on the server.
+`GET /api/health` is a Render liveness check. It checks the Neon database connection and reports whether core configuration is present. It deliberately remains HTTP 200 when a downstream dependency is degraded; restarting the entire app because Gemini or Hindsight is temporarily unavailable would create restart loops. The route reports degraded integrations without exposing secret values.
 
-## Credentials, cookies and tokens
+AI and memory provider outages should produce bounded, typed API errors or degrade the optional memory context; they must not expose provider response bodies or credentials. A successful health check alone does not prove sign-in, model generation, Hindsight retain/recall or worker scheduling.
 
-| Setting | Where it is used | Exposure rule |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | Public configuration. |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | SSR client key | Publishable key only; RLS remains mandatory. Legacy anon-key aliases are supported for compatibility. |
-| `SUPABASE_SECRET_KEY` | Privileged server Supabase client | Server-only. Never use a `NEXT_PUBLIC_` name. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Legacy privileged-key fallback | Server-only and highly privileged; rotate toward a Supabase secret key. |
-| `GEMINI_API_KEY` and `GEMINI_MODEL` | Server-side AI generation | Never put the key in client code or browser storage. |
-| `HINDSIGHT_API_KEY` and `HINDSIGHT_BASE_URL` | Server-side customer-memory provider | Never expose the provider key to the browser. |
-| `MEMORY_WORKER_TOKEN` | Private scheduled worker bearer authentication | At least 32 random bytes; store in the hosting secret store and GitHub Actions Secrets only. |
-| `HINDSIGHT_DEMO_OPERATOR_TOKEN` | Separate synthetic demo endpoint | Not the tenant-memory credential or worker token. Keep private; use only for the fixed fictional demo. |
+## Release checks
 
-The browser calls the app using `credentials: 'same-origin'`; it does not read or store Supabase tokens in localStorage. The server-side Supabase client reads and writes session cookies. Those cookies are HttpOnly, SameSite=Lax and Secure in production. Do not paste keys or bearer tokens into GitHub, source files, screenshots, browser-visible settings, or chat.
-
-The name derived from Supabase `user_metadata` is for display only. Authorisation comes from the server-verified user, membership/role checks and RLS—not editable display metadata.
-
-## AI assistant and Hindsight flow
-
-There are two distinct assistant experiences in the current interface. `components/recall-assistant.tsx` is the floating assistant: it checks `/api/auth/session`, loads the signed-in user's organisations/customers/cases, and uses the live endpoint only when that cloud context is available. Without a verified session it uses the clearly labelled local demo mode. `CopilotWorkspace` in `components/workspaces/intelligence.tsx` is a separate deterministic sample-data demonstration that calls `getDemoAssistantReply()`; it does not call Gemini. The live assistant requires the full server deployment, not GitHub Pages.
-
-The live assistant endpoint is `POST /api/assistant/chat`. It validates request origin and input, verifies the Supabase user, checks organisation membership, and loads the selected customer, ticket, conversation and non-internal messages under organisation/customer filters. If tenant Hindsight recall is enabled and configured, returned memory candidates are source-checked against real messages for that same organisation and customer. The server then calls Gemini GenerateContent, validates every evidence ID against the server-built evidence map, and records the interaction through `record_recalliq_message`, which is intended to write the message and Hindsight outbox row atomically.
-
-Hindsight is optional and disabled by default. With Hindsight disabled or unavailable, the assistant should use only the verified current-case records; it must not invent historical memories. Retention is not complete when an outbox row is merely queued—the worker marks success only after Hindsight confirms the retain call and the database confirms finalisation.
-
-## Database rollout status
-
-The active `RecallIQ` Supabase project currently has the three baseline migrations only. The application additive migration is still at:
-
-`supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql`
-
-The live database read-only check found the required readiness/message/outbox functions and idempotency/rate-limit tables were not present. Consequently, cloud readiness, assistant message persistence and Hindsight queue processing cannot be considered operational yet.
-
-Do not apply this additive SQL directly to production. First test it on a disposable development branch cloned from the same baseline schema, run `supabase/tests/recalliq_security_smoke.sql`, and run authenticated two-organisation tests for RLS, RPC authorization, idempotency, message/outbox atomicity and worker retry behavior. Production rollout should follow only after the staging checks pass.
-
-## Deploy the full application
-
-1. Import `manikanta-67/heilos-iq` into a Next.js-capable host (for example, Vercel). Use Node.js 22, install with `pnpm install --frozen-lockfile`, and build with `pnpm build`. Do not use the GitHub Pages export script for the production backend.
-2. Add the required production environment values from `.env.example` in the host's secret/environment settings. Minimum live assistant configuration includes the public Supabase URL and publishable key, server Supabase URL and secret key, `GEMINI_API_KEY` and `GEMINI_MODEL`. Set the values for the production environment and redeploy.
-3. Set the Supabase Auth Site URL to the deployed application origin and add the deployed origin to the allowed redirect URL list. Keep HTTPS enabled.
-4. Verify sign-up/sign-in/session/sign-out, `/api/cloud/status`, organisation membership, and customer/case operations from the deployed host.
-5. After the database migration has been reviewed and tested on an isolated branch, roll it out to production through the controlled database release process.
-6. Only then enable tenant Hindsight with `HINDSIGHT_BASE_URL`, `HINDSIGHT_API_KEY` and `HINDSIGHT_ENABLE_TENANT_MEMORY=true`, after consent/retention requirements are addressed.
-7. Configure the scheduled worker only when the migration and provider have passed testing: GitHub Actions variable `RECALLIQ_BASE_URL` (HTTPS origin), GitHub Actions secret `MEMORY_WORKER_TOKEN` (same 32-byte-or-longer value as the app server), and variable `RECALLIQ_HINDSIGHT_WORKER_ENABLED=true`.
-8. Keep GitHub Pages as a static demo preview if desired. It is not the live cloud application URL.
-
-## Verification commands
-
-Run these from the repository root after installing dependencies:
+Run the complete project checks from the repository root:
 
 ```sh
+pnpm install --frozen-lockfile
 pnpm verify:config
 pnpm verify:backend
-pnpm verify:security
+pnpm verify:firewall
+pnpm verify:source
+pnpm verify:interactions
+pnpm verify:assets
+pnpm verify:accessibility
+pnpm verify:css
+pnpm test:security-policies
+pnpm test:api-validation
+pnpm test:idempotency-worker-policy
+pnpm test:hindsight-content
+pnpm test:hindsight-recall-results
+pnpm test:hindsight-recall-policy
+pnpm test:hindsight-scheduler
+pnpm typecheck:domain
 pnpm typecheck
 pnpm build
 pnpm test:e2e
 ```
 
-A successful static check or GitHub Pages deployment does not verify Supabase credentials, a production database migration, a real Gemini request, Hindsight retain/recall or worker scheduling. Verify those integrations separately in the deployed server environment.
+After deployment, verify the real production flow: sign-up, sign-out, sign-in, reload/session restoration, an unauthenticated protected API request, organisation/customer/case creation, interaction persistence, Gemini response validation, synthetic Hindsight status/retain/recall, and the worker using synthetic-only data.
 
-
-## Neon migration branch status (2026-12-20)
-
-The Neon production branch has Neon Managed Auth enabled and its `neondb` database contains the core HEILOS IQ table set plus supporting idempotency, rate-limit and Hindsight outbox tables. The migration SQL is in `neon/migrations/001_heilos_iq_core_schema.sql`.
-
-The current application source has **not** completed its provider cutover: `lib/supabase/server.ts`, `lib/supabase/admin.ts`, `lib/server/auth.ts`, the authentication handlers, rate limiter and business API routes still call Supabase. Keep the Supabase environment variables until every route has been migrated and tested. Do not point production traffic at Neon yet.
-
-A Render blueprint has been added at `render.yaml`, with a minimal health endpoint at `/api/health`. The blueprint is deployment scaffolding only. It does not make the application Neon-compatible by itself, and Render has not been provisioned or deployed from this repository. The Render service must not be switched live until the Neon auth/database cutover and security tests pass.
-
-Neon server configuration names are documented in `.env.example`. Keep `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, Gemini, and Hindsight credentials in the host's secret environment settings only. Never expose them through `NEXT_PUBLIC_*` variables.
+A static build or an HTTP 200 from `/api/health` is not an end-to-end integration test. Never describe the deployment as fully verified while any of these flows remain untested.
