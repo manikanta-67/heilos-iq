@@ -15,15 +15,15 @@ const includes = (file, snippets) => {
 }
 
 const routes = [
-  'app/api/auth/session/route.ts', 'app/api/auth/sign-in/route.ts', 'app/api/auth/sign-up/route.ts',
-  'app/api/auth/sign-out/route.ts', 'app/api/cloud/status/route.ts', 'app/api/organizations/route.ts',
+  'app/api/auth/session/route.ts', 'app/api/auth/[...path]/route.ts',
+  'app/api/cloud/status/route.ts', 'app/api/organizations/route.ts',
   'app/api/customers/route.ts', 'app/api/cases/route.ts', 'app/api/interactions/route.ts', 'app/api/assistant/chat/route.ts',
   'app/api/memory/operations/route.ts', 'app/api/continuity/recall/route.ts',
   'app/api/hindsight-demo/route.ts', 'app/api/internal/hindsight-worker/route.ts',
 ]
 for (const file of [
-  '.env.example', 'proxy.ts', 'next.config.mjs', 'lib/supabase/server.ts', 'lib/supabase/admin.ts',
-  'lib/server/auth.ts', 'lib/server/http.ts', 'lib/server/rate-limit.ts', 'lib/server/api-validation.mjs', 'lib/server/api-validation.d.mts', 'scripts/test-api-validation.cjs', 'lib/server/hindsight.ts',
+  '.env.example', 'proxy.ts', 'next.config.mjs', 'lib/auth/server.ts', 'lib/auth/client.ts',
+  'lib/server/auth.ts', 'lib/server/neon-admin.ts', 'lib/server/http.ts', 'lib/server/rate-limit.ts', 'lib/server/api-validation.mjs', 'lib/server/api-validation.d.mts', 'scripts/test-api-validation.cjs', 'lib/server/hindsight.ts',
   'lib/server/hindsight-tenant.ts', 'lib/server/hindsight-recall-policy.mjs', 'lib/server/hindsight-recall-policy.d.mts', 'scripts/test-hindsight-recall-policy.cjs', 'scripts/test-hindsight-scheduler.cjs', 'lib/server/gemini-generate-content.ts', 'scripts/test-gemini-provider.cjs', 'lib/server/idempotency-key.mjs', 'lib/server/idempotency-key.d.mts', 'lib/server/hindsight-worker-policy.mjs', 'lib/server/hindsight-worker-policy.d.mts', 'scripts/test-idempotency-worker-policy.cjs', 'lib/server/hindsight-content.mjs', 'lib/server/hindsight-content.d.mts', 'scripts/test-hindsight-content.cjs', 'lib/server/hindsight-url-policy.mjs', 'lib/server/hindsight-url-policy.d.mts', 'lib/server/hindsight-config-policy.mjs', 'lib/server/hindsight-config-policy.d.mts', 'lib/server/hindsight-recall-results.mjs', 'lib/server/hindsight-recall-results.d.mts', 'scripts/test-hindsight-recall-results.cjs', 'lib/server/client-ip-policy.mjs', 'lib/server/client-ip-policy.d.mts', 'lib/server/bounded-response.mjs', 'lib/server/bounded-response.d.mts',
   'scripts/test-upstream-response-bounds.cjs', 'scripts/run-local-release-checks.cjs', 'supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql',
   'docs/BACKEND-ARCHITECTURE.md', 'docs/HINDSIGHT-INTEGRATION.md', 'docs/DEPLOYMENT.md',
@@ -98,29 +98,35 @@ if (/create\s+table\s+public\.(organizations|organization_members|support_cases|
 
 const env = read('.env.example')
 for (const variable of [
-  'SUPABASE_URL=', 'SUPABASE_ANON_KEY=', 'SUPABASE_SERVICE_ROLE_KEY=',
-  'NEXT_PUBLIC_SUPABASE_URL=', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=', 'SUPABASE_SECRET_KEY=',
+  'NEON_AUTH_BASE_URL=', 'NEXT_PUBLIC_NEON_AUTH_URL=', 'NEON_AUTH_COOKIE_SECRET=', 'DATABASE_URL=', 'NEON_DATA_API_URL=',
   'GEMINI_API_KEY=', 'GEMINI_MODEL=', 'HINDSIGHT_BASE_URL=', 'HINDSIGHT_API_KEY=', 'HINDSIGHT_ENABLE_TENANT_MEMORY=false',
   'MEMORY_WORKER_TOKEN=', 'TRUST_CF_CONNECTING_IP=false', 'HINDSIGHT_ALLOWED_HOSTS=',
 ]) if (!env.includes(variable)) errors.push(`.env.example missing ${variable}`)
-if (/NEXT_PUBLIC_(SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY|HINDSIGHT_API_KEY|MEMORY_WORKER_TOKEN)/.test(env)) errors.push('private environment variable is exposed to the browser')
+if (/NEXT_PUBLIC_(NEON_AUTH_COOKIE_SECRET|GEMINI_API_KEY|HINDSIGHT_API_KEY|MEMORY_WORKER_TOKEN|DATABASE_URL)/.test(env)) errors.push('private environment variable is exposed to the browser')
 if (exists('.env') || exists('.env.local')) errors.push('private .env files must not be included in this source package')
 
 const http = includes('lib/server/http.ts', ['request.body?.getReader()', 'maximumBytes', 'content-type'])
-const auth = includes('lib/server/auth.ts', ['supabase.auth.getUser()'])
-if (/getSession\(\)/.test(auth)) errors.push('authorization must not trust an unverified session user object')
+const auth = includes('lib/server/auth.ts', ['assertNeonAuthConfigured()', 'auth.getSession()', 'auth.token as unknown as', 'tokenMethod()', 'NEON_DATA_API_URL'])
+const authServer = read('lib/auth/server.ts')
+if (!authServer.includes('NEXT_PUBLIC_NEON_AUTH_URL') || !authServer.includes('NEON_AUTH_BROWSER_URL_MISMATCH')) errors.push('Neon browser and server Auth URLs must be configured identically')
+const neonAdmin = read('lib/server/neon-admin.ts')
+if (!neonAdmin.includes('to_regclass') || !neonAdmin.includes('to_regprocedure') || !neonAdmin.includes('rls_ready')) errors.push('Neon readiness must verify application schema, required RPCs and RLS')
+if (!includes('proxy.ts', ['auth.middleware(', "publicRoutes: ['/']"])) errors.push('Neon Auth session middleware must run for the public app page')
+if (!auth.includes("typeof user.id !== 'string'")) errors.push('Neon session identity must reject missing user ids')
+if (!auth.includes('getToken: async () => accessToken')) errors.push('Neon Data API queries must receive the authenticated user JWT')
 if (!http.includes('sec-fetch-site')) errors.push('same-origin validation must reject cross-site fetch metadata')
-const rate = includes('lib/server/rate-limit.ts', ['timingSafeEqual', 'createHash', 'consume_recalliq_rate_limit', "TRUST_CF_CONNECTING_IP === 'true'"])
+const rate = includes('lib/server/rate-limit.ts', ['timingSafeEqual', 'createHash', 'consumeNeonRateLimit', "TRUST_CF_CONNECTING_IP === 'true'"])
 if (!rate.includes('expectedBuffer.length < 32')) errors.push('worker bearer token must be at least 32 bytes')
 
 for (const file of routes.filter((name) => !name.includes('/internal/'))) {
   const source = read(file)
   if (file.includes('/auth/') && /export\s+async\s+function\s+(POST|DELETE)/.test(source) && !source.includes('requireSameOrigin')) errors.push(`${file} is missing the CSRF origin guard`)
 }
-if (!read('app/api/auth/sign-in/route.ts').includes("authRateLimitResponse('sign-in'") || !read('app/api/auth/sign-up/route.ts').includes("authRateLimitResponse('sign-up'")) errors.push('sign-in and sign-up must use independent account/network quotas')
-for (const file of ['app/api/auth/sign-in/route.ts', 'app/api/auth/sign-up/route.ts']) {
-  if (!read(file).includes('authRateLimitResponse')) errors.push(`${file} is missing independent account/network authentication limits`)
-}
+const authHandler = includes('app/api/auth/[...path]/route.ts', [
+  'requireSameOrigin', 'authRateLimitResponse', "path.endsWith('/sign-in/email')",
+  "path.endsWith('/sign-up/email')", 'auth.handler()',
+])
+if (!authHandler.includes("authRateLimitResponse(action, emailField.value, request as NextRequest)")) errors.push('Neon sign-in and sign-up must use independent account/network quotas')
 for (const file of ['app/api/organizations/route.ts', 'app/api/customers/route.ts', 'app/api/cases/route.ts', 'app/api/interactions/route.ts', 'app/api/continuity/recall/route.ts']) {
   const source = read(file)
   if (!source.includes('getAuthenticatedContext')) errors.push(`${file} is missing verified authentication`)
@@ -144,12 +150,12 @@ const recall = includes('app/api/continuity/recall/route.ts', [
   ".eq('customer_id', body.customerId)", 'verifiedIds.has(item.sourceId)',
 ])
 const worker = includes('app/api/internal/hindsight-worker/route.ts', [
-  'constantTimeTokenMatch', 'claim_recalliq_hindsight_outbox', 'retainTenantMessage',
-  'WORKER_COMPLETION_NOT_CONFIRMED', 'p_limit: 1',
+  'constantTimeTokenMatch', 'claimHindsightOutbox', 'retainTenantMessage',
+  'WORKER_COMPLETION_NOT_CONFIRMED', 'claimHindsightOutbox(1, workerId)',
 ])
-if (!worker.includes('p_limit: 1')) errors.push('Hindsight worker must process one lease at a time')
-if (!worker.includes('INVALID_OUTBOX_RECORD') || !worker.includes("rpc('fail_recalliq_hindsight_outbox'")) errors.push('malformed outbox work must be quarantined through the atomic finalization RPC')
-if (!worker.includes("rpc('complete_recalliq_hindsight_outbox'") || !worker.includes("rpc('fail_recalliq_hindsight_outbox'")) errors.push('memory queue status and operation history must finalize atomically')
+if (!worker.includes('claimHindsightOutbox(1, workerId)')) errors.push('Hindsight worker must process one lease at a time')
+if (!worker.includes('INVALID_OUTBOX_RECORD') || !worker.includes('failHindsightOutbox(')) errors.push('malformed outbox work must be quarantined through the lease-checked Neon finalizer')
+if (!worker.includes('completeHindsightOutbox(') || !worker.includes('failHindsightOutbox(')) errors.push('memory queue status and operation history must finalize transactionally')
 if (!organisations.includes('organizationId') || !customers.includes('display_name') || !cases.includes('ticket_number') || !messages.includes('message')) errors.push('API adapter must map live DB columns to the unchanged UI contract')
 if (!memory.includes('heilos:message:${input.messageId}')) errors.push('Hindsight memory must preserve source-message provenance')
 if (!memory.includes('getHindsightUrlPolicyOptions()')) errors.push('tenant Hindsight client must apply the environment host allowlist')
@@ -167,13 +173,16 @@ if (!read('scripts/test-idempotency-worker-policy.cjs').includes('different tick
 if (!read('app/api/cloud/status/route.ts').includes('durableRateLimitResponse')) errors.push('cloud readiness endpoint must be rate limited')
 if (!read('app/api/cloud/status/route.ts').includes("workerScheduling: 'not_verifiable_from_application_environment'")) errors.push('cloud readiness worker-scheduling status must match the settings warning contract')
 
-const proxy = includes('proxy.ts', ['MAX_API_BODY_BYTES', 'sec-fetch-site', 'application/json', 'buildContentSecurityPolicy', 'getClaims()', 'X-Request-ID'])
+const proxy = includes('proxy.ts', ['MAX_API_BODY_BYTES', 'sec-fetch-site', 'application/json', 'buildContentSecurityPolicy', 'CROSS_SITE_BLOCKED', 'X-Request-ID'])
 if (!proxy.includes('413') || !proxy.includes('415') || !proxy.includes('403')) errors.push('request firewall must reject oversized, wrong media type and cross-site writes')
 const nextConfig = includes('next.config.mjs', ['poweredByHeader: false', 'X-Frame-Options', 'X-Content-Type-Options', 'Strict-Transport-Security'])
 if (!nextConfig.includes('Permissions-Policy')) errors.push('response hardening must include Permissions-Policy')
 
-const admin = includes('lib/supabase/admin.ts', ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'])
-if (admin.indexOf('SUPABASE_SECRET_KEY') > admin.indexOf('SUPABASE_SERVICE_ROLE_KEY')) errors.push('prefer current Supabase secret key to legacy service_role')
+const admin = includes('lib/server/neon-admin.ts', [
+  "process.env.DATABASE_URL?.trim()", 'withNeonTransaction', 'SET LOCAL statement_timeout',
+  'claimHindsightOutbox', 'completeHindsightOutbox',
+])
+if (!admin.includes('process.env.DATABASE_URL?.trim()')) errors.push('privileged database access must be initialized only from the server-side Neon URL')
 const status = includes('app/api/cloud/status/route.ts', ['recalliq_cloud_readiness', "HINDSIGHT_ENABLE_TENANT_MEMORY === 'true'", 'workerScheduling', 'durableRateLimitResponse', 'configured(process.env.GEMINI_API_KEY)', 'configured(process.env.GEMINI_MODEL)'])
 const assistant = includes('app/api/assistant/chat/route.ts', [
   'requireSameOrigin(request)', 'getAuthenticatedContext()', 'durableRateLimitResponse',

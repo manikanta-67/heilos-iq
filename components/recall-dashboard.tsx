@@ -246,7 +246,7 @@ export function RecallDashboard() {
         <p className="nav-label">WORKSPACE</p>
         <nav id="primary-navigation" aria-label="Main navigation" className="main-nav">
           {navigationItems.map(({ label, icon: Icon, badge }) => (
-            <button key={label} type="button" className={`nav-item ${activeNav === label ? 'selected' : ''}`} aria-current={activeNav === label ? 'page' : undefined} onClick={() => { setActiveNav(label); setMenuOpen(false) }}>
+            <button key={label} type="button" className={`nav-item ${activeNav === label ? 'selected' : ''}`} aria-label={label} aria-current={activeNav === label ? 'page' : undefined} onClick={() => { setActiveNav(label); setMenuOpen(false) }}>
               <Icon size={16} strokeWidth={1.75} />
               <span>{label}</span>
               {badge && <small className="nav-badge">{badge}</small>}

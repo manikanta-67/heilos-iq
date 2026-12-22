@@ -1,5 +1,5 @@
 import 'server-only'
-import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { getCustomerMemoryBankMapping, saveCustomerMemoryBankMapping } from '@/lib/server/neon-admin'
 import { getHindsightUrlPolicyOptions, isAllowedHindsightBaseUrl } from '@/lib/server/hindsight-scope'
 import { readBoundedResponseText } from '@/lib/server/bounded-response.mjs'
 import { buildSupportInteractionContent } from '@/lib/server/hindsight-content.mjs'
@@ -63,13 +63,15 @@ export function hindsightCustomerBankId(organisationId: string, customerId: stri
  * contains this exact organisation + customer ownership marker.
  */
 export async function ensureCustomerMemoryBank(organisationId: string, customerId: string): Promise<string> {
-  const admin = createSupabaseAdminClient()
-  const { data: mapping, error: mappingError } = await admin.from('customer_memory_banks')
-    .select('bank_id').eq('organisation_id', organisationId).eq('customer_id', customerId).maybeSingle()
-  if (mappingError) throw new Error('HINDSIGHT_BANK_MAPPING_UNAVAILABLE')
+  let mappedBankId: string | null
+  try {
+    mappedBankId = await getCustomerMemoryBankMapping(organisationId, customerId)
+  } catch {
+    throw new Error('HINDSIGHT_BANK_MAPPING_UNAVAILABLE')
+  }
 
-  const bankId = typeof mapping?.bank_id === 'string' && mapping.bank_id.trim()
-    ? mapping.bank_id
+  const bankId = typeof mappedBankId === 'string' && mappedBankId.trim()
+    ? mappedBankId
     : hindsightCustomerBankId(organisationId, customerId)
   const marker = `heilos-recalliq-customer-v1:${organisationId}:${customerId}`
   const expectedName = 'HEILOS RecallIQ Customer Memory'
@@ -104,20 +106,9 @@ export async function ensureCustomerMemoryBank(organisationId: string, customerI
     throw new Error('HINDSIGHT_CUSTOMER_BANK_SCOPE_MISMATCH')
   }
 
-  if (!mapping) {
-    const { error } = await admin.from('customer_memory_banks').insert({
-      organisation_id: organisationId,
-      customer_id: customerId,
-      provider: 'hindsight',
-      bank_id: bankId,
-    })
-    if (error && error.code !== '23505') throw new Error('HINDSIGHT_BANK_MAPPING_WRITE_FAILED')
-    if (error?.code === '23505') {
-      const { data: concurrentMapping, error: rereadError } = await admin.from('customer_memory_banks')
-        .select('bank_id').eq('organisation_id', organisationId).eq('customer_id', customerId).maybeSingle()
-      if (rereadError || concurrentMapping?.bank_id !== bankId) throw new Error('HINDSIGHT_BANK_MAPPING_CONFLICT')
-    }
-  } else if (mapping.bank_id !== bankId) {
+  try {
+    await saveCustomerMemoryBankMapping(organisationId, customerId, bankId)
+  } catch {
     throw new Error('HINDSIGHT_BANK_MAPPING_CONFLICT')
   }
 

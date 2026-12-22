@@ -1,15 +1,21 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { createServerClient } from '@supabase/ssr'
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { auth } from '@/lib/auth/server'
 import { buildContentSecurityPolicy } from '@/lib/security-policy.mjs'
 import { isAllowedPreviewOrigin } from '@/lib/server/http'
 
 const MAX_API_BODY_BYTES = 20_000
+const neonAuthMiddleware = auth.middleware({
+  // The main application is a public demo with an authenticated cloud workspace
+  // inside Settings. Protected API handlers enforce identity and tenant access.
+  loginUrl: '/',
+  publicRoutes: ['/'],
+})
 
 /**
- * Edge-facing request firewall and nonce/session proxy.
- * This is defense-in-depth; auth, tenant permissions and rate limits are also
- * enforced in Route Handlers and PostgreSQL. It is not a substitute for WAF.
+ * Edge-facing request firewall and Neon Auth session middleware.
+ * API handlers still enforce identity, tenant permissions and rate limits;
+ * this proxy is defense-in-depth and is not a substitute for a WAF.
  */
 export async function proxy(request: NextRequest) {
   const requestId = randomUUID()
@@ -42,34 +48,27 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set('x-request-id', requestId)
   requestHeaders.set('Content-Security-Policy', contentSecurityPolicy)
 
-  let response = NextResponse.next({ request: { headers: requestHeaders } })
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-  // Protected Route Handlers revalidate identity themselves; Proxy only refreshes SSR cookies.
-  if (!isApi && supabaseUrl && supabaseKey) {
+  let response: NextResponse
+  if (isApi) {
+    response = NextResponse.next({ request: { headers: requestHeaders } })
+  } else {
     try {
-      const supabase = createServerClient(supabaseUrl, supabaseKey, {
-        cookies: {
-          getAll() { return request.cookies.getAll() },
-          setAll(cookiesToSet, headers) {
-            cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
-            requestHeaders.set('cookie', request.cookies.toString())
-            response = NextResponse.next({ request: { headers: requestHeaders } })
-            cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, {
-              ...options,
-              httpOnly: true,
-              sameSite: 'lax',
-              secure: !isDevelopment,
-              path: '/',
-            }))
-            Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value))
-          },
-        },
-      })
-      await supabase.auth.getClaims()
+      // Keep / publicly accessible for the local demo and cloud sign-in panel.
+      // Neon Auth still refreshes the signed session-data cookie when available.
+      const authRequest = new NextRequest(request, { headers: requestHeaders })
+      const authResponse = await neonAuthMiddleware(authRequest)
+
+      // Preserve Next's forwarded request headers (CSP nonce and request ID)
+      // while copying only the refreshed HttpOnly auth cookies from Neon.
+      response = NextResponse.next({ request: { headers: requestHeaders } })
+      for (const cookie of authResponse.cookies.getAll()) {
+        const { name, value, ...options } = cookie
+        response.cookies.set(name, value, options)
+      }
     } catch {
-      // Public demo UI remains available during auth outages; protected routes fail closed.
+      // A transient identity-provider outage must not take down the public demo.
+      // Protected API routes independently fail closed on session validation.
+      response = NextResponse.next({ request: { headers: requestHeaders } })
     }
   }
 

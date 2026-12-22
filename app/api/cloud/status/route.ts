@@ -27,7 +27,7 @@ export async function GET() {
       functions: probe.functions && typeof probe.functions === 'object' ? probe.functions : {},
       rowLevelSecurity: probe.rowLevelSecurity && typeof probe.rowLevelSecurity === 'object' ? probe.rowLevelSecurity : {},
       integrations: {
-        supabaseServiceRole: configured(process.env.SUPABASE_SECRET_KEY) || configured(process.env.SUPABASE_SERVICE_ROLE_KEY),
+        neonDatabase: configured(process.env.DATABASE_URL) && configured(process.env.NEON_DATA_API_URL),
         hindsightCredentials: configured(process.env.HINDSIGHT_API_KEY) && process.env.HINDSIGHT_ENABLE_TENANT_MEMORY === 'true',
         memoryWorkerToken: Boolean(process.env.MEMORY_WORKER_TOKEN && Buffer.byteLength(process.env.MEMORY_WORKER_TOKEN, 'utf8') >= 32),
         geminiApiKey: configured(process.env.GEMINI_API_KEY),

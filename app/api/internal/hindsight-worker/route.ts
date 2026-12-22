@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 import { jsonError, jsonOk, readJsonBody } from '@/lib/server/http'
 import { constantTimeTokenMatch, durableRateLimitResponse } from '@/lib/server/rate-limit'
-import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import {
+  claimHindsightOutbox,
+  completeHindsightOutbox,
+  failHindsightOutbox,
+  getHindsightSourceRecords,
+} from '@/lib/server/neon-admin'
 import { retainTenantMessage } from '@/lib/server/hindsight-tenant'
 import { classifyHindsightWorkerFailure, isTerminalHindsightWorkerFailure } from '@/lib/server/hindsight-worker-policy.mjs'
 
@@ -22,17 +27,13 @@ export async function POST(request: NextRequest) {
     return jsonError('HINDSIGHT_NOT_CONFIGURED', 'Tenant-scoped Hindsight retention is not enabled.', 503)
   }
 
-  let admin: ReturnType<typeof createSupabaseAdminClient>
-  try { admin = createSupabaseAdminClient() } catch {
-    return jsonError('WORKER_DATABASE_UNAVAILABLE', 'The memory worker database is not configured.', 503)
-  }
-
   const workerId = `recalliq-worker-${randomUUID()}`
-  const { data: claimed, error: claimError } = await admin.rpc('claim_recalliq_hindsight_outbox', {
-    p_limit: 1, p_worker_id: workerId,
-  })
-  if (claimError) return jsonError('MEMORY_QUEUE_UNAVAILABLE', 'The memory operation queue could not be claimed.', 503)
-  const operations = Array.isArray(claimed) ? claimed as Array<Record<string, unknown>> : []
+  let operations: Awaited<ReturnType<typeof claimHindsightOutbox>>
+  try {
+    operations = await claimHindsightOutbox(1, workerId)
+  } catch {
+    return jsonError('MEMORY_QUEUE_UNAVAILABLE', 'The memory operation queue could not be claimed.', 503)
+  }
   let succeeded = 0
   let retried = 0
   let deadLettered = 0
@@ -50,70 +51,56 @@ export async function POST(request: NextRequest) {
       continue
     }
     if (!organisationId || !customerId || !messageId || !ticketId) {
-      // Even malformed claimed work is finalized through the owner-checked RPC,
-      // so outbox state and memory-operation history stay transactional.
-      const { data: quarantined, error: quarantineError } = await admin.rpc('fail_recalliq_hindsight_outbox', {
-        p_outbox_id: operationId,
-        p_worker_id: workerId,
-        p_error_code: 'INVALID_OUTBOX_RECORD',
-        p_terminal: true,
-        p_retry_at: null,
-      })
-      if (!quarantineError && quarantined === true) deadLettered += 1
-      else skipped += 1
+      try {
+        const recorded = await failHindsightOutbox({
+          outboxId: operationId, workerId, errorCode: 'INVALID_OUTBOX_RECORD',
+          terminal: true, retryAt: null,
+        })
+        if (recorded) deadLettered += 1
+        else skipped += 1
+      } catch { skipped += 1 }
       continue
     }
 
     try {
-      const source = await admin.from('messages')
-        .select('id,organisation_id,customer_id,ticket_id,body,created_at,is_internal,sender_user_id')
-        .eq('id', messageId).eq('organisation_id', organisationId)
-        .eq('customer_id', customerId).eq('ticket_id', ticketId).maybeSingle()
-      if (source.error || !source.data) throw new Error('SOURCE_RECORD_NOT_FOUND')
-      if (source.data.is_internal !== false) throw new Error('SOURCE_RECORD_NOT_ELIGIBLE')
-      const [customer, ticket] = await Promise.all([
-        admin.from('customers').select('id,full_name').eq('id', customerId).eq('organisation_id', organisationId).maybeSingle(),
-        admin.from('tickets').select('id,ticket_number,subject').eq('id', ticketId).eq('organisation_id', organisationId).eq('customer_id', customerId).maybeSingle(),
-      ])
-      if (customer.error || !customer.data || ticket.error || !ticket.data) throw new Error('SOURCE_RECORD_NOT_FOUND')
+      const source = await getHindsightSourceRecords({
+        organisationId, customerId, ticketId, messageId,
+      })
+      if (!source || source.is_internal !== false) throw new Error('SOURCE_RECORD_NOT_ELIGIBLE')
 
       await retainTenantMessage({
         organisationId,
         customerId,
         ticketId,
         messageId,
-        customerName: customer.data.full_name,
-        ticketRef: `RI-${String(ticket.data.ticket_number).padStart(5, '0')}`,
-        ticketSubject: ticket.data.subject,
-        message: source.data.body,
-        occurredAt: source.data.created_at,
+        customerName: source.customer_name,
+        ticketRef: `RI-${String(source.ticket_number).padStart(5, '0')}`,
+        ticketSubject: source.ticket_subject,
+        message: source.body,
+        occurredAt: source.created_at,
       })
 
-      const { data: completed, error: completionError } = await admin.rpc('complete_recalliq_hindsight_outbox', {
-        p_outbox_id: operationId, p_worker_id: workerId,
-      })
-      if (completionError || completed !== true) throw new Error('WORKER_COMPLETION_NOT_CONFIRMED')
+      const completed = await completeHindsightOutbox(operationId, workerId)
+      if (!completed) throw new Error('WORKER_COMPLETION_NOT_CONFIRMED')
       succeeded += 1
     } catch (cause) {
       const errorCode = classifyHindsightWorkerFailure(cause)
       const terminal = isTerminalHindsightWorkerFailure(errorCode, attemptCount)
       const retrySeconds = Math.min(3_600, 60 * (2 ** Math.max(0, attemptCount - 1)))
       const nextAttemptAt = new Date(Date.now() + retrySeconds * 1000).toISOString()
-      const { data: failed, error: failureError } = await admin.rpc('fail_recalliq_hindsight_outbox', {
-        p_outbox_id: operationId,
-        p_worker_id: workerId,
-        p_error_code: errorCode,
-        p_terminal: terminal,
-        p_retry_at: nextAttemptAt,
-      })
-      if (!failureError && failed === true) {
-        if (terminal) deadLettered += 1
-        else retried += 1
-      } else {
-        // Lease loss or a database outage leaves the item to expire naturally.
-        // The queue is never marked complete without the atomic history write.
-        skipped += 1
-      }
+      try {
+        const recorded = await failHindsightOutbox({
+          outboxId: operationId,
+          workerId,
+          errorCode,
+          terminal,
+          retryAt: nextAttemptAt,
+        })
+        if (recorded) {
+          if (terminal) deadLettered += 1
+          else retried += 1
+        } else skipped += 1
+      } catch { skipped += 1 }
     }
   }
 

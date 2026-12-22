@@ -1,5 +1,7 @@
 'use client'
 
+import { authClient } from '@/lib/auth/client'
+
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   AlertCircle, ArrowDownToLine, Building2, CheckCircle2, Cloud,
@@ -12,7 +14,7 @@ type Organization = { id: string; name: string; slug: string; timezone: string; 
 type CloudCustomer = { id: string; organization_id: string; display_name: string; email: string | null; phone: string | null; created_at: string }
 type MemoryOperation = { id: string; organization_id: string; operation_type: string; source_type: string; source_record_id: string; status: string; attempt_count: number; next_attempt_at: string | null; last_error_code: string | null; created_at: string; completed_at: string | null }
 type ApiObject = Record<string, unknown>
-type CloudReadiness = { schemaReady: boolean; rlsReady: boolean; schemaProbeAvailable: boolean; schemaVersion: string | null; tables: Record<string, boolean>; functions: Record<string, boolean>; rowLevelSecurity: Record<string, boolean>; integrations: { supabaseServiceRole: boolean; hindsightCredentials: boolean; memoryWorkerToken: boolean; geminiApiKey: boolean; geminiModelConfigured?: boolean }; workerScheduling: string }
+type CloudReadiness = { schemaReady: boolean; rlsReady: boolean; schemaProbeAvailable: boolean; schemaVersion: string | null; tables: Record<string, boolean>; functions: Record<string, boolean>; rowLevelSecurity: Record<string, boolean>; integrations: { neonDatabase: boolean; hindsightCredentials: boolean; memoryWorkerToken: boolean; geminiApiKey: boolean; geminiModelConfigured?: boolean }; workerScheduling: string }
 
 async function readApiResponse(response: Response): Promise<ApiObject> {
   const contentType = response.headers.get('content-type') ?? ''
@@ -41,7 +43,7 @@ async function apiRequest(path: string, init: RequestInit = {}) {
   let response = await sendApiRequest(path, init)
   // A request made with a near-expired cookie may race the session bootstrap.
   // Ask the server to refresh its HttpOnly cookie once, then replay the exact request
-  // only when Supabase confirms the refreshed session. The browser never sees a token.
+  // only when the server confirms the current session. The browser never sees a token.
   if (response.status === 401 && !path.startsWith('/api/auth/')) {
     const sessionResponse = await sendApiRequest('/api/auth/session')
     if (sessionResponse.ok) {
@@ -165,7 +167,7 @@ export function CloudWorkspacePanel() {
         tables: status.tables && typeof status.tables === 'object' ? status.tables as Record<string, boolean> : {},
         functions: status.functions && typeof status.functions === 'object' ? status.functions as Record<string, boolean> : {},
         rowLevelSecurity: status.rowLevelSecurity && typeof status.rowLevelSecurity === 'object' ? status.rowLevelSecurity as Record<string, boolean> : {},
-        integrations: status.integrations && typeof status.integrations === 'object' ? status.integrations as CloudReadiness['integrations'] : { supabaseServiceRole: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false, geminiModelConfigured: false },
+        integrations: status.integrations && typeof status.integrations === 'object' ? status.integrations as CloudReadiness['integrations'] : { neonDatabase: false, hindsightCredentials: false, memoryWorkerToken: false, geminiApiKey: false, geminiModelConfigured: false },
         workerScheduling: typeof status.workerScheduling === 'string' ? status.workerScheduling : 'not_verifiable_from_application_environment',
       }
       setCloudReadiness(readiness)
@@ -222,13 +224,10 @@ export function CloudWorkspacePanel() {
     event.preventDefault()
     setBusy(true); setError(''); setNotice('')
     try {
-      const path = mode === 'sign-in' ? '/api/auth/sign-in' : '/api/auth/sign-up'
-      const result = await apiRequest(path, { method: 'POST', body: JSON.stringify({ email, password, ...(mode === 'sign-up' ? { displayName } : {}) }) })
-      if (result.confirmationRequired === true) {
-        setNotice('Account created. Confirm your email, then sign in to continue.')
-        setMode('sign-in'); setPassword('')
-        return
-      }
+      const result = mode === 'sign-in'
+        ? await authClient.signIn.email({ email: email.trim(), password })
+        : await authClient.signUp.email({ email: email.trim(), password, name: displayName.trim() })
+      if (result.error) throw new Error(result.error.message || 'Authentication could not be completed.')
       await loadSession()
       setPassword('')
       setNotice(mode === 'sign-in' ? 'Secure cloud session established.' : 'Account created and signed in.')
@@ -243,7 +242,8 @@ export function CloudWorkspacePanel() {
     recallRequestRef.current += 1
     setBusy(true); setError(''); setNotice('')
     try {
-      await apiRequest('/api/auth/sign-out', { method: 'POST', body: '{}' })
+      const signedOut = await authClient.signOut()
+      if (signedOut.error) throw new Error(signedOut.error.message || 'Sign out could not be completed.')
       recallRequestRef.current += 1
       sessionUserIdRef.current = null
       activeOrganizationRef.current = ''
@@ -279,7 +279,7 @@ export function CloudWorkspacePanel() {
       await apiRequest('/api/customers', { method: 'POST', body: JSON.stringify({ organizationId, displayName: customerName, email: customerEmail, phone: customerPhone }) })
       setCustomerName(''); setCustomerEmail(''); setCustomerPhone('')
       await loadCustomers(organizationId)
-      setNotice('Customer saved to the selected Supabase organisation.')
+      setNotice('Customer saved to the selected Neon organisation.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Customer could not be saved.') }
     finally { setBusy(false) }
   }
@@ -352,33 +352,33 @@ export function CloudWorkspacePanel() {
 
   if (!session) {
     return <section className="cloud-panel">
-    <div className="cloud-hero"><div className="cloud-hero-icon"><Cloud size={22} /></div><div><span className="eyebrow-small">SUPABASE AUTH · SERVER-VERIFIED SESSION</span><h3>Connect your organisation</h3><p>Sign in to access tenant-scoped customer records and the real memory-retention workflow. Credentials and tokens stay on the server; the browser receives only an HttpOnly session cookie.</p></div></div>
-    <div className="cloud-demo-boundary"><ShieldCheck size={17} /><div><strong>Two separate data modes</strong><p>Your existing 13 workspaces remain a clearly labelled local demo. This panel operates on authenticated Supabase records. Signing in does not silently relabel local sample records as production data.</p></div></div>
+    <div className="cloud-hero"><div className="cloud-hero-icon"><Cloud size={22} /></div><div><span className="eyebrow-small">NEON AUTH · SERVER-VERIFIED SESSION</span><h3>Connect your organisation</h3><p>Sign in to access tenant-scoped customer records and the real memory-retention workflow. Credentials and tokens stay on the server; the browser receives only an HttpOnly session cookie.</p></div></div>
+    <div className="cloud-demo-boundary"><ShieldCheck size={17} /><div><strong>Two separate data modes</strong><p>Your existing 13 workspaces remain a clearly labelled local demo. This panel operates on authenticated Neon records. Signing in does not silently relabel local sample records as production data.</p></div></div>
     <form className="cloud-auth-form" onSubmit={handleAuth}>
       {mode === 'sign-up' && <Field label="Your name"><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" required minLength={2} maxLength={120} placeholder="Full name" /></Field>}
       <Field label="Work email"><input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" required maxLength={254} placeholder="you@company.com" /></Field>
       <Field label="Password"><input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} required minLength={mode === 'sign-in' ? 8 : 10} maxLength={1_024} placeholder={mode === 'sign-in' ? 'Your account password' : 'At least 10 characters'} /></Field>
       <div className="cloud-auth-actions"><button className="workspace-primary" type="submit" disabled={busy}>{busy ? <LoaderCircle className="cloud-spin" size={15} /> : mode === 'sign-in' ? <LogIn size={15} /> : <UserRound size={15} />}{mode === 'sign-in' ? 'Sign in securely' : 'Create account'}</button><button className="workspace-secondary" type="button" disabled={busy} onClick={() => { setMode((value) => value === 'sign-in' ? 'sign-up' : 'sign-in'); setError(''); setNotice('') }}>{mode === 'sign-in' ? 'Create account' : 'Back to sign in'}</button></div>
     </form>
-    <p className="cloud-footnote"><KeyRound size={13} /> Requires Supabase URL and anon key in server environment. Email confirmation follows your Supabase Auth project settings.</p>
+    <p className="cloud-footnote"><KeyRound size={13} /> Uses Neon Managed Auth on the configured production branch. Email verification follows that branch's Neon Auth settings.</p>
     {error && <p className="cloud-alert error" role="alert"><AlertCircle size={15} />{error}</p>}{notice && <p className="cloud-alert success" role="status"><CheckCircle2 size={15} />{notice}</p>}
     </section>
   }
 
   return <section className="cloud-panel">
-    <div className="cloud-connected-head"><div className="cloud-hero"><div className="cloud-hero-icon success"><ShieldCheck size={22} /></div><div><span className="eyebrow-small">AUTHENTICATED CLOUD WORKSPACE</span><h3>{session.displayName || session.email || 'Signed-in operator'}</h3><p>{session.email || session.id} · Session verified by Supabase Auth</p></div></div><div className="cloud-head-actions"><button type="button" className="workspace-secondary" onClick={() => void refreshCloudState()} disabled={busy}><RefreshCw size={14} /> Refresh</button><button type="button" className="workspace-secondary" onClick={() => void handleSignOut()} disabled={busy}><LogOut size={14} /> Sign out</button></div></div>
+    <div className="cloud-connected-head"><div className="cloud-hero"><div className="cloud-hero-icon success"><ShieldCheck size={22} /></div><div><span className="eyebrow-small">AUTHENTICATED CLOUD WORKSPACE</span><h3>{session.displayName || session.email || 'Signed-in operator'}</h3><p>{session.email || session.id} · Session verified by Neon Auth</p></div></div><div className="cloud-head-actions"><button type="button" className="workspace-secondary" onClick={() => void refreshCloudState()} disabled={busy}><RefreshCw size={14} /> Refresh</button><button type="button" className="workspace-secondary" onClick={() => void handleSignOut()} disabled={busy}><LogOut size={14} /> Sign out</button></div></div>
     <div className="cloud-status-strip"><span><i /> Secure session active</span><span className={cloudReadiness?.schemaReady ? 'is-ready' : 'is-warning'}><Database size={13} /> {cloudReadiness?.schemaReady ? 'Tenant schema ready' : 'Schema setup required'}</span><span className={cloudReadiness?.rlsReady ? 'is-ready' : 'is-warning'}><ShieldCheck size={13} /> {cloudReadiness?.rlsReady ? 'RLS enabled on tenant tables' : 'RLS not verified'}</span></div>
 
     <div className="cloud-health-grid" aria-label="Cloud integration readiness">
-      <span className={cloudReadiness?.integrations.supabaseServiceRole ? 'ready' : 'missing'}><i /> Memory worker service role {cloudReadiness?.integrations.supabaseServiceRole ? 'configured' : 'missing'}</span>
+      <span className={cloudReadiness?.integrations.neonDatabase ? 'ready' : 'missing'}><i /> Neon Postgres connection {cloudReadiness?.integrations.neonDatabase ? 'configured' : 'missing'}</span>
       <span className={cloudReadiness?.integrations.hindsightCredentials ? 'ready' : 'missing'}><i /> Hindsight {cloudReadiness?.integrations.hindsightCredentials ? 'credentials configured' : 'not configured'}</span>
       <span className={cloudReadiness?.integrations.memoryWorkerToken ? 'ready' : 'missing'}><i /> Memory worker token {cloudReadiness?.integrations.memoryWorkerToken ? 'configured' : 'missing'}</span>
       <span className={cloudReadiness?.integrations.geminiApiKey && cloudReadiness.integrations.geminiModelConfigured ? 'ready' : 'missing'}><i /> Gemini {cloudReadiness?.integrations.geminiApiKey && cloudReadiness.integrations.geminiModelConfigured ? 'server settings present' : 'settings incomplete'}</span>
     </div>
 
-    {cloudReadiness?.schemaReady !== true ? <div className="cloud-setup-required" role="status"><div className="cloud-setup-icon"><Database size={20} /></div><div><strong>Deploy the RecallIQ database foundation</strong><p>{cloudReadiness?.schemaProbeAvailable ? 'The authenticated readiness probe found missing tenant tables, functions or RLS. Apply the ordered SQL migrations before creating cloud records.' : 'The readiness probe is not available. Apply the ordered SQL migrations, then refresh this panel to verify the schema.'}</p><ol><li>Confirm the existing three baseline migrations are present in an isolated Supabase branch.</li><li>Review <code>supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql</code>.</li><li>Apply it only to the isolated branch, then run <code>supabase/tests/recalliq_security_smoke.sql</code> and two-tenant acceptance tests.</li></ol><small>This source package does not contain the original baseline migration files. The additive migration is intentionally not auto-applied or production-verified. Keep browser-local demo workspaces separate from cloud records.</small></div></div> : organizations.length === 0 ? <form className="cloud-onboard-form" onSubmit={handleCreateOrganization}><div><Building2 size={19} /><div><strong>Create your first organisation</strong><p>Your account has no active organisation yet. Creating one provisions owner membership, audit history and private Hindsight routing in an atomic, retry-safe database transaction.</p></div></div><Field label="Organisation name"><input value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required minLength={2} maxLength={160} placeholder="Example Support Team" /></Field><button className="workspace-primary" type="submit" disabled={busy || organizationName.trim().length < 2}><Plus size={14} /> Create organisation</button>{cloudReadiness?.integrations.supabaseServiceRole !== true && <p className="cloud-alert neutral" role="status">Organisation, owner membership, audit record and private Hindsight routing are committed together by an authenticated database function. The worker service role is only needed to process queued memory operations.</p>}</form> : <div className="cloud-org-content">
+    {cloudReadiness?.schemaReady !== true ? <div className="cloud-setup-required" role="status"><div className="cloud-setup-icon"><Database size={20} /></div><div><strong>Neon database readiness needs attention</strong><p>{cloudReadiness?.schemaProbeAvailable ? 'The authenticated Neon readiness probe could not confirm every required tenant table, function or RLS policy. Cloud record creation is paused until the database contract is restored.' : 'The Neon readiness probe did not return a valid response. Check the Render database and Data API branch configuration, then refresh this panel.'}</p><ol><li>Verify that <code>DATABASE_URL</code> and <code>NEON_DATA_API_URL</code> target the same Neon production branch and database.</li><li>Verify the production branch has the required RecallIQ tables, security-definer functions and row-level security policies.</li><li>Use a reviewed Neon-native migration and rerun the read-only readiness probe. Never apply the legacy Supabase migration to Neon.</li></ol><small>This panel does not attempt automatic schema changes. Browser-local demo workspaces remain separate from authenticated Neon records.</small></div></div> : organizations.length === 0 ? <form className="cloud-onboard-form" onSubmit={handleCreateOrganization}><div><Building2 size={19} /><div><strong>Create your first organisation</strong><p>Your account has no active organisation yet. Creating one provisions owner membership, audit history and private Hindsight routing in an atomic, retry-safe database transaction.</p></div></div><Field label="Organisation name"><input value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required minLength={2} maxLength={160} placeholder="Example Support Team" /></Field><button className="workspace-primary" type="submit" disabled={busy || organizationName.trim().length < 2}><Plus size={14} /> Create organisation</button>{cloudReadiness?.integrations.neonDatabase !== true && <p className="cloud-alert error" role="alert">The Neon database or Data API configuration is incomplete. Cloud organisation creation is disabled until the production connection is restored.</p>}</form> : <div className="cloud-org-content">
       <div className="cloud-org-row"><Field label="Active organisation"><select value={organizationId} disabled={busy} onChange={(event) => { recallRequestRef.current += 1; activeOrganizationRef.current = event.target.value; setOrganizationId(event.target.value); setCustomers([]); setSelectedCustomerId(''); setCustomerName(''); setCustomerEmail(''); setCustomerPhone(''); setMemoryOperations([]); setActiveCase(null); setCaseSubject(''); setInteraction(''); setInteractionAttempt(null); setMemories([]); setRecallState('idle') }}>{organizations.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}</select></Field><span className="cloud-role-chip">{selectedOrganization?.role ?? 'member'}</span></div>
-      <div className="cloud-section-heading"><div><span className="eyebrow-small">AUTHORITATIVE CUSTOMER DIRECTORY</span><h4>Cloud customers <small>{customers.length}</small></h4></div><span className="cloud-source-label"><Database size={12} /> Supabase</span></div>
+      <div className="cloud-section-heading"><div><span className="eyebrow-small">AUTHORITATIVE CUSTOMER DIRECTORY</span><h4>Cloud customers <small>{customers.length}</small></h4></div><span className="cloud-source-label"><Database size={12} /> Neon Postgres</span></div>
       <form className="cloud-create-customer" onSubmit={handleCreateCustomer}><Field label="Customer name"><input value={customerName} onChange={(event) => setCustomerName(event.target.value)} required minLength={1} maxLength={160} placeholder="Customer or company" /></Field><Field label="Email"><input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} type="email" maxLength={254} placeholder="Optional contact email" /></Field><Field label="Phone"><input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} maxLength={40} placeholder="Optional phone" /></Field><button className="workspace-primary" type="submit" disabled={busy || !customerName.trim()}><Plus size={14} /> Add customer</button></form>
       <div className="cloud-customer-list" aria-label="Cloud customer records">{customers.length ? customers.map((customer) => <button type="button" key={customer.id} className={`cloud-customer-row ${selectedCustomerId === customer.id ? 'selected' : ''}`} disabled={busy} onClick={() => { recallRequestRef.current += 1; setSelectedCustomerId(customer.id); setActiveCase(null); setCaseSubject(''); setInteraction(''); setInteractionAttempt(null); setMemories([]); setRecallState('idle') }}><span className="cloud-customer-avatar">{customer.display_name.trim().slice(0, 1).toUpperCase()}</span><span className="cloud-customer-copy"><strong>{customer.display_name}</strong><small>{customer.email || 'No email supplied'} · Added {new Date(customer.created_at).toLocaleDateString()}</small></span><span className="cloud-customer-select">{selectedCustomerId === customer.id ? 'Selected' : 'Open'}</span></button>) : <div className="cloud-empty"><Users size={19} /><strong>No cloud customers yet</strong><p>Add a customer to begin a real authenticated continuity workflow.</p></div>}</div>
 
