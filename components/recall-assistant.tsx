@@ -42,7 +42,7 @@ const initialMessage: ChatMessage = {
 const allowedFileTypes = new Set(['application/pdf', 'text/csv', 'text/plain', 'image/png', 'image/jpeg', 'image/webp'])
 const maximumFileSize = MAX_CHAT_ATTACHMENT_SIZE
 const CHAT_STORAGE_KEY = 'heilos-iq-assistant-history-v1'
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://heilos-iq-3cdq.onrender.com').replace(/\/+$/, '')
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 type AssistantMode = 'checking' | 'live' | 'demo' | 'unavailable'
 type CloudOrganization = { id: string; name: string; role: string }
