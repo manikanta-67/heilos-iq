@@ -22,6 +22,10 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
+          # PR quality runs must use the actual head branch commit, not GitHub's
+          # synthetic refs/pull/*/merge commit, so a regenerated lockfile can
+          # be committed back to the repair branch as a fast-forward.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: true
 
       - name: Set up Node.js 22
