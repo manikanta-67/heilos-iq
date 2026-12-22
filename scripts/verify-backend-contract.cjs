@@ -121,7 +121,7 @@ const authHandler = includes('app/api/auth/[...path]/route.ts', [
   'requireSameOrigin', 'authRateLimitResponse', "path.endsWith('/sign-in/email')",
   "path.endsWith('/sign-up/email')", 'auth.handler()',
 ])
-if (!authHandler.includes("authRateLimitResponse(action, emailField.value, request)")) errors.push('Neon sign-in and sign-up must use independent account/network quotas')
+if (!authHandler.includes("authRateLimitResponse(action, emailField.value, request as NextRequest)")) errors.push('Neon sign-in and sign-up must use independent account/network quotas')
 for (const file of ['app/api/organizations/route.ts', 'app/api/customers/route.ts', 'app/api/cases/route.ts', 'app/api/interactions/route.ts', 'app/api/continuity/recall/route.ts']) {
   const source = read(file)
   if (!source.includes('getAuthenticatedContext')) errors.push(`${file} is missing verified authentication`)
