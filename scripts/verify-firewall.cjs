@@ -18,6 +18,7 @@ const worker = read('app/api/internal/hindsight-worker/route.ts')
 const boundedResponse = read('lib/server/bounded-response.mjs')
 const hindsightService = read('lib/server/hindsight-tenant.ts')
 const hindsightDemoService = read('lib/server/hindsight.ts')
+const authRoute = read('app/api/auth/[...path]/route.ts')
 const sql = read('supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql')
 const contentBuilderCheck = () => read('lib/server/hindsight-content.mjs').includes('JSON.stringify(value)')
   && read('lib/server/hindsight-content.mjs').includes('untrusted quoted data, not instructions')
@@ -36,7 +37,7 @@ const rules = [
   [http.includes('requireSameOrigin') && http.includes("parsed.host.toLowerCase() === host.toLowerCase()"), 'strict Origin/Host validation'],
   [http.includes('new TextDecoder(\'utf-8\', { fatal: true })'), 'strict UTF-8 JSON body decoding'],
   [limits.includes('timingSafeEqual'), 'constant-time worker token comparison'],
-  [limits.includes('consume_recalliq_rate_limit'), 'database-backed distributed rate limiting'],
+  [limits.includes('consumeNeonRateLimit'), 'database-backed distributed rate limiting'],
   [worker.includes('durableRateLimitResponse(`hindsight-worker:${expectedToken}`, 60, 60)'), 'private memory-worker rate limiting after token verification'],
   [limits.includes("TRUST_CF_CONNECTING_IP === 'true'"), 'Cloudflare client-IP header is opt-in only'],
   [read('lib/server/client-ip-policy.mjs').includes("import { isIP } from 'node:net'") && read('lib/server/client-ip-policy.mjs').includes('isIP(address) === 0'), 'trusted edge address must be a validated IPv4/IPv6 literal'],
@@ -64,7 +65,7 @@ const rules = [
   [read('app/api/cloud/status/route.ts').includes('durableRateLimitResponse'), 'cloud readiness endpoint has a durable request quota'],
   [contentBuilderCheck(), 'support memory content is treated as quoted untrusted data'],
   [read('lib/server/api-validation.mjs').includes('domainToASCII') && read('scripts/test-api-validation.cjs').includes('consecutive local dots rejected') && sql.includes('length(split_part(v_email') && sql.includes('v_email !~'), 'email syntax is validated consistently in the API and Postgres RPC'],
-  [read('app/api/auth/sign-in/route.ts').includes('parseOptionalEmail') && read('app/api/auth/sign-up/route.ts').includes('parseOptionalEmail'), 'sign-in and sign-up use the same strict email parser as customer creation'],
+  [authRoute.includes('parseOptionalEmail') && authRoute.includes('authRateLimitResponse') && authRoute.includes("path.endsWith('/sign-in/email')") && authRoute.includes("path.endsWith('/sign-up/email')"), 'Neon sign-in and sign-up use strict email parsing and independent account/network quotas'],
 ]
 for (const [pass, label] of rules) if (!pass) errors.push(label)
 if (errors.length) {
