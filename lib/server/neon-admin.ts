@@ -53,32 +53,19 @@ export async function checkNeonConnection(): Promise<boolean> {
 }
 
 export async function consumeNeonRateLimit(key: string, maximum: number, windowSeconds: number) {
-  if (!/^[a-f0-9]{64}$/i.test(key) || !Number.isInteger(maximum) || maximum < 1 || maximum > 10_000
-    || !Number.isInteger(windowSeconds) || windowSeconds < 1 || windowSeconds > 86_400) {
-    throw new Error('INVALID_RATE_LIMIT_ARGUMENTS')
-  }
-  const rows = await queryNeon<{ allowed: boolean; remaining: number; reset_at: Date | string }>(
-    `WITH window AS (
-       SELECT to_timestamp(
-         floor(extract(epoch from clock_timestamp()) / $2::integer) * $2::integer
-       ) AS window_start
-     ), updated AS (
-       INSERT INTO public.recalliq_api_rate_limits(bucket_key, window_start, request_count)
-       SELECT $1, window_start, 1 FROM window
-       ON CONFLICT (bucket_key, window_start)
-       DO UPDATE SET request_count = least(public.recalliq_api_rate_limits.request_count + 1, $3::integer + 1)
-       RETURNING request_count, window_start
-     )
-     SELECT request_count <= $3::integer AS allowed,
-            greatest(0, $3::integer - request_count) AS remaining,
-            window_start + make_interval(secs => $2::integer) AS reset_at
-       FROM updated`,
-    [key, windowSeconds, maximum],
+  if (!/^[a-f0-9]{64}$/i.test(key)) throw new Error('INVALID_RATE_LIMIT_KEY')
+  const rows = await queryNeon<{
+    allowed: boolean
+    remaining: number
+    reset_at: Date | string
+  }>(
+    'select * from public.consume_recalliq_rate_limit($1::text, $2::integer, $3::integer)',
+    [key, maximum, windowSeconds],
   )
   const row = rows[0]
   if (!row) throw new Error('RATE_LIMIT_RESULT_UNAVAILABLE')
   return {
-    allowed: row.allowed,
+    allowed: row.allowed === true,
     remaining: row.remaining,
     resetAt: row.reset_at instanceof Date ? row.reset_at.toISOString() : new Date(row.reset_at).toISOString(),
   }
@@ -126,34 +113,10 @@ export async function claimHindsightOutbox(limit: number, workerId: string): Pro
   if (!Number.isInteger(limit) || limit < 1 || limit > 10 || workerId.length < 16 || workerId.length > 100) {
     throw new Error('INVALID_WORKER_CLAIM')
   }
-  return withNeonTransaction(async (client) => {
-    const result = await client.query<HindsightOutboxRow>(
-      `with candidates as (
-         select id
-           from public.recalliq_hindsight_outbox
-          where (
-            (status in ('pending', 'retry_wait') and available_at <= now())
-            or (status = 'processing' and lease_expires_at < now())
-          )
-            and attempt_count < 6
-          order by available_at, created_at
-          for update skip locked
-          limit $1
-       )
-       update public.recalliq_hindsight_outbox o
-          set status = 'processing',
-              attempt_count = o.attempt_count + 1,
-              lease_owner = $2,
-              lease_expires_at = now() + interval '180 seconds',
-              updated_at = now()
-         from candidates c
-        where o.id = c.id
-       returning o.id, o.organisation_id, o.customer_id, o.ticket_id,
-                 o.conversation_id, o.message_id, o.attempt_count`,
-      [limit, workerId],
-    )
-    return result.rows
-  })
+  return queryNeon<HindsightOutboxRow>(
+    'select * from public.claim_recalliq_hindsight_outbox($1::integer, $2::text)',
+    [limit, workerId],
+  )
 }
 
 export async function getHindsightSourceRecords(input: {
@@ -187,45 +150,11 @@ export async function getHindsightSourceRecords(input: {
 }
 
 export async function completeHindsightOutbox(outboxId: string, workerId: string): Promise<boolean> {
-  return withNeonTransaction(async (client) => {
-    const updated = await client.query<{
-      id: string
-      organisation_id: string
-      customer_id: string
-      message_id: string
-      attempt_count: number
-    }>(
-      `update public.recalliq_hindsight_outbox
-          set status = 'succeeded', completed_at = now(), last_error_code = null,
-              lease_owner = null, lease_expires_at = null, updated_at = now()
-        where id = $1 and lease_owner = $2 and status = 'processing'
-      returning id, organisation_id, customer_id, message_id, attempt_count`,
-      [outboxId, workerId],
-    )
-    const operation = updated.rows[0]
-    if (!operation) {
-      const current = await client.query<{ status: string }>(
-        'select status from public.recalliq_hindsight_outbox where id = $1',
-        [outboxId],
-      )
-      return current.rows[0]?.status === 'succeeded'
-    }
-    const actor = await client.query<{ sender_user_id: string | null }>(
-      'select sender_user_id from public.messages where id = $1 and organisation_id = $2',
-      [operation.message_id, operation.organisation_id],
-    )
-    await client.query(
-      `insert into public.memory_operations(
-         organisation_id, customer_id, actor_user_id, operation, status,
-         reference_id, summary, metadata
-       ) values ($1, $2, $3, 'retain', 'succeeded', $4,
-                 'Hindsight retention acknowledged by provider.',
-                 jsonb_build_object('outbox_id', $5::uuid, 'attempt_count', $6::integer))`,
-      [operation.organisation_id, operation.customer_id, actor.rows[0]?.sender_user_id ?? null,
-        operation.message_id, operation.id, operation.attempt_count],
-    )
-    return true
-  })
+  const rows = await queryNeon<{ completed: boolean }>(
+    'select public.complete_recalliq_hindsight_outbox($1::uuid, $2::text) as completed',
+    [outboxId, workerId],
+  )
+  return rows[0]?.completed === true
 }
 
 export async function failHindsightOutbox(input: {
@@ -236,43 +165,11 @@ export async function failHindsightOutbox(input: {
   retryAt: string | null
 }): Promise<boolean> {
   if (!/^[A-Z0-9_]{1,80}$/.test(input.errorCode)) throw new Error('INVALID_WORKER_FAILURE')
-  return withNeonTransaction(async (client) => {
-    const updated = await client.query<{
-      id: string
-      organisation_id: string
-      customer_id: string
-      message_id: string
-      attempt_count: number
-    }>(
-      `update public.recalliq_hindsight_outbox
-          set status = $3,
-              last_error_code = $4,
-              available_at = case when $5::boolean then available_at else $6::timestamptz end,
-              lease_owner = null, lease_expires_at = null, updated_at = now()
-        where id = $1 and lease_owner = $2 and status = 'processing'
-      returning id, organisation_id, customer_id, message_id, attempt_count`,
-      [input.outboxId, input.workerId, input.terminal ? 'dead_letter' : 'retry_wait',
-        input.errorCode, input.terminal, input.retryAt],
-    )
-    const operation = updated.rows[0]
-    if (!operation) return false
-    const actor = await client.query<{ sender_user_id: string | null }>(
-      'select sender_user_id from public.messages where id = $1 and organisation_id = $2',
-      [operation.message_id, operation.organisation_id],
-    )
-    await client.query(
-      `insert into public.memory_operations(
-         organisation_id, customer_id, actor_user_id, operation, status,
-         reference_id, summary, metadata
-       ) values ($1, $2, $3, 'retain', $4, $5, $6,
-                 jsonb_build_object('outbox_id', $7::uuid, 'attempt_count', $8::integer, 'error_code', $9::text))`,
-      [operation.organisation_id, operation.customer_id, actor.rows[0]?.sender_user_id ?? null,
-        input.terminal ? 'skipped' : 'failed', operation.message_id,
-        input.terminal ? 'Hindsight retention was quarantined for operator review.' : 'Hindsight retention will be retried.',
-        operation.id, operation.attempt_count, input.errorCode],
-    )
-    return true
-  })
+  const rows = await queryNeon<{ completed: boolean }>(
+    'select public.fail_recalliq_hindsight_outbox($1::uuid, $2::text, $3::text, $4::boolean, $5::timestamptz) as completed',
+    [input.outboxId, input.workerId, input.errorCode, input.terminal, input.retryAt],
+  )
+  return rows[0]?.completed === true
 }
 
 export async function listHindsightOutboxForOrganisation(organisationId: string) {
