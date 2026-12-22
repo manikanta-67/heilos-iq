@@ -42,7 +42,7 @@ async function handleMutation(
         if (!emailField.valid || !emailField.value) {
           return jsonError('INVALID_EMAIL', 'Enter a valid email address.', 400)
         }
-        const limited = await authRateLimitResponse(action, emailField.value, request)
+        const limited = await authRateLimitResponse(action, emailField.value, request as NextRequest)
         if (limited) return limited
       }
     }
