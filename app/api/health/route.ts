@@ -32,6 +32,7 @@ export async function GET() {
       browserAuthUrlConfigured: Boolean(browserAuthUrl && browserAuthUrl === serverAuthUrl),
       databaseConfigured,
       databaseReachable,
+      applicationSchemaReady: databaseReachable,
       dataApiConfigured,
       geminiConfigured,
       hindsightDemoConfigured,
