@@ -131,7 +131,7 @@ for (const file of ['app/api/organizations/route.ts', 'app/api/customers/route.t
 const organisations = includes('app/api/organizations/route.ts', ["from('organisation_members')", "from('organisations')", "rpc('recalliq_create_organisation'"])
 const customers = includes('app/api/customers/route.ts', ["from('customers')", "'id,organisation_id,full_name,email,phone,created_at'", "rpc('recalliq_create_customer'", 'Math.floor(Date.now() / 30_000)'])
 const cases = includes('app/api/cases/route.ts', ["from('tickets')", "from('conversations')", "rpc('recalliq_create_ticket'"])
-const messages = includes('app/api/interactions/route.ts', ['recordRecallIqMessage', 'deriveScopedIdempotencyKey', '!isUuid(first.message_id)', '!isUuid(first.outbox_id)'])
+const messages = includes('app/api/interactions/route.ts', ["rpc('record_recalliq_message'", 'p_organisation_id', 'p_conversation_id', 'deriveScopedIdempotencyKey', '!isUuid(first.message_id)', '!isUuid(first.outbox_id)'])
 const demoMemory = includes('lib/server/hindsight.ts', ['getHindsightUrlPolicyOptions()', 'hasStrongHindsightOperatorToken(operatorToken)', 'summariseHindsightDemoRecallPayload(payload, HINDSIGHT_DEMO_CONTEXT, 12)'])
 const memory = includes('lib/server/hindsight-tenant.ts', [
   'readBoundedResponseText(response, 2_000_000)',
@@ -175,14 +175,14 @@ if (!nextConfig.includes('Permissions-Policy')) errors.push('response hardening 
 
 const admin = includes('lib/server/neon-admin.ts', [
   "process.env.DATABASE_URL?.trim()", 'withNeonTransaction', 'SET LOCAL statement_timeout',
-  'claimHindsightOutbox', 'completeHindsightOutbox', 'recordRecallIqMessage',
+  'claimHindsightOutbox', 'completeHindsightOutbox',
 ])
 if (!admin.includes('process.env.DATABASE_URL?.trim()')) errors.push('privileged database access must be initialized only from the server-side Neon URL')
 const status = includes('app/api/cloud/status/route.ts', ['recalliq_cloud_readiness', "HINDSIGHT_ENABLE_TENANT_MEMORY === 'true'", 'workerScheduling', 'durableRateLimitResponse', 'configured(process.env.GEMINI_API_KEY)', 'configured(process.env.GEMINI_MODEL)'])
 const assistant = includes('app/api/assistant/chat/route.ts', [
   'requireSameOrigin(request)', 'getAuthenticatedContext()', 'durableRateLimitResponse',
   "from('organisation_members')", "from('customers')", "from('tickets')", "from('messages')",
-  'recallCustomerMemories', 'createGroundedResponse', 'evidenceLabels.has(id)', 'recordRecallIqMessage',
+  'recallCustomerMemories', 'createGroundedResponse', 'evidenceLabels.has(id)', "rpc('record_recalliq_message'",
 ])
 if (assistant.includes('getDemoAssistantReply')) errors.push('live assistant route must not depend on local demo replies')
 const gemini = includes('lib/server/gemini-generate-content.ts', ['GEMINI_API_KEY', 'GEMINI_MODEL', 'https://generativelanguage.googleapis.com/v1beta/models/', 'generateContent', 'x-goog-api-key', 'responseMimeType', 'responseJsonSchema', 'AbortSignal.timeout'])
