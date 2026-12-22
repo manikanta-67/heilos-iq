@@ -20,14 +20,17 @@ export async function getAuthenticatedUser() {
 }
 
 export async function getAuthenticatedContext() {
+  const dataApiUrl = process.env.NEON_DATA_API_URL?.trim()
+  if (!dataApiUrl) throw new Error('NEON_DATA_API_NOT_CONFIGURED')
+
   const user = await getAuthenticatedUser()
-  if (!user) return { supabase: null, user: null }
+  if (!user) {
+    const supabase = createClient({ dataApi: { url: dataApiUrl, getToken: async () => null } })
+    return { supabase, user: null }
+  }
 
   const { data, error } = await auth.token()
   if (error || !data?.token) throw new Error('NEON_AUTH_TOKEN_UNAVAILABLE')
-
-  const dataApiUrl = process.env.NEON_DATA_API_URL?.trim()
-  if (!dataApiUrl) throw new Error('NEON_DATA_API_NOT_CONFIGURED')
 
   const supabase = createClient({
     dataApi: {
