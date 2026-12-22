@@ -84,8 +84,8 @@ test.describe('HEILOS IQ workspace', () => {
     // The first click is intentionally invalid until a source is selected.
     await reviewableRow.getByRole('button', { name: 'Confirm outcome' }).click()
     await expect(reviewableRow.getByText(/Confirmed by QA Reviewer/)).toHaveCount(0)
-    await expect(reviewableRow.getByRole('alert')).toBeVisible()
-    await page.getByLabel('Evidence source').selectOption({ index: 0 })
+    await expect(page.getByLabel('Evidence source')).toBeInvalid()
+    await page.getByLabel('Evidence source').selectOption({ index: 1 })
     await reviewableRow.getByRole('button', { name: 'Confirm outcome' }).click()
     await expect(reviewableRow.getByText(/Confirmed by QA Reviewer/)).toBeVisible()
   })
