@@ -6,8 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+# PR code and dependency lifecycle scripts must never receive a write token.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: heilos-iq-${{ github.workflow }}-${{ github.ref }}
@@ -22,11 +23,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          # PR quality runs must use the actual head branch commit, not GitHub's
-          # synthetic refs/pull/*/merge commit, so a regenerated lockfile can
-          # be committed back to the repair branch as a fast-forward.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -39,27 +36,8 @@ jobs:
           version: 12.26.0
           run_install: false
 
-      - name: Install dependencies and generate a fresh lockfile
-        run: pnpm install --no-frozen-lockfile
-      - name: Commit the regenerated lockfile on the in-repository repair branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'repair/neon-production-cutover'
-        run: |
-          if ! git diff --quiet -- pnpm-lock.yaml; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pnpm-lock.yaml
-            git commit -m "chore(deps): update pnpm lockfile"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
-
-      - name: Upload the generated lockfile for review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: heilos-iq-pnpm-lockfile
-          path: pnpm-lock.yaml
-          if-no-files-found: warn
-          retention-days: 14
+      - name: Install exactly the committed dependency graph
+        run: pnpm install --frozen-lockfile
 
       - name: Install Chromium for browser verification
         run: pnpm exec playwright install --with-deps chromium
