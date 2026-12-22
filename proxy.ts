@@ -1,4 +1,3 @@
-import { randomBytes, randomUUID } from 'node:crypto'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildContentSecurityPolicy } from '@/lib/security-policy.mjs'
@@ -8,13 +7,15 @@ const MAX_API_BODY_BYTES = 20_000
 
 /**
  * Edge-facing request firewall and nonce/session proxy.
+ * Uses Web Crypto so the proxy does not depend on Node.js middleware APIs.
  * This is defense-in-depth; auth, tenant permissions and rate limits are also
  * enforced in Route Handlers and PostgreSQL. It is not a substitute for WAF.
  */
 export async function proxy(request: NextRequest) {
-  const requestId = randomUUID()
+  const requestId = crypto.randomUUID()
   const isDevelopment = process.env.NODE_ENV === 'development'
-  const nonce = randomBytes(24).toString('base64')
+  const nonceBytes = crypto.getRandomValues(new Uint8Array(24))
+  const nonce = btoa(String.fromCharCode(...nonceBytes))
   const contentSecurityPolicy = buildContentSecurityPolicy(nonce, isDevelopment)
   const pathname = request.nextUrl.pathname
   const isApi = pathname === '/api' || pathname.startsWith('/api/')
@@ -98,7 +99,7 @@ function applySecurityHeaders(response: NextResponse) {
   response.headers.set('Cross-Origin-Resource-Policy', 'same-origin')
   response.headers.set('Origin-Agent-Cluster', '?1')
   response.headers.set('X-Permitted-Cross-Domain-Policies', 'none')
-  response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), bluetooth=()')
+  response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()')
   if (process.env.NODE_ENV === 'production') response.headers.set('Strict-Transport-Security', 'max-age=63072000')
   return response
 }
