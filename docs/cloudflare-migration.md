@@ -24,13 +24,26 @@ Then run the **Deploy HEILOS IQ to Cloudflare Workers** workflow from the `cloud
 
 After the first successful deployment, open **Cloudflare Dashboard → Workers & Pages → heilos-iq → Settings → Variables and Secrets**.
 
-Re-enter the existing app values there. Keep the following as **encrypted secrets**:
+The build deliberately sets `NEXT_PUBLIC_API_BASE_URL` to an empty string. This makes the browser call the same-origin `/api/*` routes on Cloudflare instead of sending assistant requests back to the sleeping Render service. Do not set this variable to the old Render URL.
+
+### Important: current authentication provider
+
+The current application code still uses **Supabase Auth** in `lib/server/auth.ts` and `lib/supabase/server.ts`. The presence of `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` in Render does not mean Neon Auth is wired into the sign-in routes. This hosting migration keeps the existing authentication code intact; it does not silently replace user identities or sessions.
+
+To keep current sign-in working, re-enter the existing Supabase project settings below. Keep the Supabase project active until an actual Neon Auth migration is implemented and tested. A Supabase-to-Neon Auth migration is a separate identity change; Neon documents that password hashes do not transfer and existing sessions/user IDs cannot be assumed to remain unchanged.
+
+- `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) — ordinary variable.
+- `SUPABASE_ANON_KEY` (or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) — ordinary variable.
+- `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` — encrypted secret when admin-only Supabase operations are enabled.
+
+Keep the following as **encrypted secrets**:
 
 - `DATABASE_URL`
 - `GEMINI_API_KEY`
 - `HINDSIGHT_API_KEY`
 - `HINDSIGHT_DEMO_OPERATOR_TOKEN`
-- `NEON_AUTH_COOKIE_SECRET`
+- `MEMORY_WORKER_TOKEN` (only if the internal memory worker route is enabled)
+- `NEON_AUTH_COOKIE_SECRET` (not currently used by the Supabase-backed auth routes; keep only for a later Neon Auth cutover)
 
 Add these as ordinary variables (not secrets), using the current values from the relevant provider dashboards:
 
@@ -41,15 +54,14 @@ Add these as ordinary variables (not secrets), using the current values from the
 - `HINDSIGHT_BASE_URL`
 - `HINDSIGHT_DEMO_BANK_ID`
 - `HINDSIGHT_ENABLE_TENANT_MEMORY`
-- `NEXT_PUBLIC_API_BASE_URL`
-- `NEXT_PUBLIC_NEON_AUTH_URL`
+- `NEXT_PUBLIC_NEON_AUTH_URL` (public value; only add when the Neon Auth client is actually wired)
 - `PREVIEW_ALLOWED_ORIGINS`
 - `TRUST_CF_CONNECTING_IP`
 - `HINDSIGHT_ALLOWED_HOSTS`
 
 Do not put API keys in `NEXT_PUBLIC_*` variables. Those names are intended for browser-visible values only. If a public URL is required at build time, set it as a GitHub Actions repository variable as well as the matching Cloudflare Worker variable, then rebuild.
 
-The environment-variable names above were read from the Render service only; secret values were not read or copied. Retrieve database URLs and authentication secrets from their original provider dashboards. Do not rotate a cookie secret unless you are prepared for existing sessions to be invalidated.
+The existing Render environment key names were inspected; secret values were not read or copied. The additional Supabase key names come from the repository's environment template. Retrieve values from the original provider dashboards and enter them directly in Cloudflare. Do not paste secrets into chat, source files, or GitHub variables. Do not rotate an auth cookie secret unless you are prepared for existing sessions to be invalidated.
 
 ## Free-plan limits
 
