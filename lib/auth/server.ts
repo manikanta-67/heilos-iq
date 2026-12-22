@@ -33,7 +33,7 @@ export function assertNeonAuthConfigured() {
     && parsed.protocol === 'http:'
     && ['localhost', '127.0.0.1'].includes(parsed.hostname)
   if ((!secureUrl && !localDevelopmentUrl) || parsed.username || parsed.password
-      || parsed.search || parsed.hash || !parsed.pathname.replace(/\\/+$/, '').endsWith('/auth')) {
+      || parsed.search || parsed.hash || !parsed.pathname.replace(/\/+$/, '').endsWith('/auth')) {
     throw new Error('NEON_AUTH_URL_INVALID')
   }
 }
