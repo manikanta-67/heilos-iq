@@ -8,15 +8,11 @@ export async function getAuthenticatedUser() {
   if (error) throw new Error('NEON_AUTH_SESSION_UNAVAILABLE')
   const user = data?.user
   if (!user || typeof user.id !== 'string') return null
+
   return {
-    ...user,
     id: user.id,
-    email: typeof user.email === 'string' ? user.email : undefined,
-    name: typeof user.name === 'string' ? user.name : undefined,
-    user_metadata: {
-      ...(user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {}),
-      display_name: typeof user.name === 'string' ? user.name : undefined,
-    },
+    ...(typeof user.email === 'string' ? { email: user.email } : {}),
+    ...(typeof user.name === 'string' ? { name: user.name } : {}),
   }
 }
 
@@ -26,12 +22,25 @@ export async function getAuthenticatedContext() {
 
   const user = await getAuthenticatedUser()
   if (!user) {
-    const supabase = createClient({ dataApi: { url: dataApiUrl, getToken: async () => null } })
+    const supabase = createClient({
+      dataApi: {
+        url: dataApiUrl,
+        getToken: async () => null,
+      },
+    })
     return { supabase, user: null }
   }
 
-  const { data, error } = await auth.token()
-  if (error || !data?.token) throw new Error('NEON_AUTH_TOKEN_UNAVAILABLE')
+  const tokenMethod = auth.token as unknown as () => Promise<{
+    data?: { token?: string }
+    error?: unknown
+  }>
+  if (typeof tokenMethod !== 'function') throw new Error('NEON_AUTH_TOKEN_METHOD_UNAVAILABLE')
+
+  const { data, error } = await tokenMethod()
+  if (error || typeof data?.token !== 'string' || !data.token.trim()) {
+    throw new Error('NEON_AUTH_TOKEN_UNAVAILABLE')
+  }
 
   const supabase = createClient({
     dataApi: {
@@ -44,11 +53,8 @@ export async function getAuthenticatedContext() {
 
 export function displayNameFromUser(user: {
   name?: string
-  user_metadata?: Record<string, unknown>
   email?: string
 }) {
-  const metadataName = user.user_metadata?.display_name
-  if (typeof metadataName === 'string' && metadataName.trim()) return metadataName.trim().slice(0, 120)
   if (typeof user.name === 'string' && user.name.trim()) return user.name.trim().slice(0, 120)
   return user.email?.split('@')[0]?.slice(0, 120) ?? 'User'
 }
