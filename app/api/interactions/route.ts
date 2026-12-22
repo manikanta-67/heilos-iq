@@ -4,6 +4,7 @@ import { cleanText, isUuid, jsonError, jsonOk, readJsonBody, requireSameOrigin }
 import { getAuthenticatedContext } from '@/lib/server/auth'
 import { safeDatabaseError } from '@/lib/server/api-guards'
 import { durableRateLimitResponse } from '@/lib/server/rate-limit'
+import { recordRecallIqMessage } from '@/lib/server/neon-admin'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -29,13 +30,14 @@ export async function POST(request: NextRequest) {
     const scopedIdempotencyKey = deriveScopedIdempotencyKey([
       user.id, String(body.organizationId), String(body.customerId), String(body.ticketId), String(body.conversationId),
     ], idempotencyKey)
-    const { data, error } = await supabase.rpc('record_recalliq_message', {
-      p_organisation_id: body.organizationId,
-      p_customer_id: body.customerId,
-      p_ticket_id: body.ticketId,
-      p_conversation_id: body.conversationId,
-      p_message: message,
-      p_idempotency_key: scopedIdempotencyKey,
+    const { data, error } = await recordRecallIqMessage({
+      actorUserId: user.id,
+      organisationId: String(body.organizationId),
+      customerId: String(body.customerId),
+      ticketId: String(body.ticketId),
+      conversationId: String(body.conversationId),
+      message,
+      idempotencyKey: scopedIdempotencyKey,
     })
     if (error) {
       const safe = safeDatabaseError(error)
