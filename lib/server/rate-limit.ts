@@ -1,7 +1,7 @@
 import 'server-only'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { trustedCloudflareClientIp } from '@/lib/server/client-ip-policy.mjs'
-import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { consumeNeonRateLimit } from '@/lib/server/neon-admin'
 
 export function constantTimeTokenMatch(expected: string | undefined, actual: string | null): boolean {
   if (!expected || !actual) return false
@@ -17,19 +17,9 @@ export function constantTimeTokenMatch(expected: string | undefined, actual: str
  * user identifiers, IP addresses, or tokens in the rate-limit table.
  */
 export async function checkDurableRateLimit(scope: string, maximum: number, windowSeconds: number) {
-  const admin = createSupabaseAdminClient()
   const key = createHash('sha256').update(scope, 'utf8').digest('hex')
-  const { data, error } = await admin.rpc('consume_recalliq_rate_limit', {
-    p_key: key,
-    p_maximum: maximum,
-    p_window_seconds: windowSeconds,
-  })
-  if (error) return { allowed: false, unavailable: true, remaining: 0, resetAt: null as string | null }
-  const row = Array.isArray(data) ? data[0] : data
-  const allowed = Boolean(row && typeof row === 'object' && 'allowed' in row && row.allowed === true)
-  const remaining = row && typeof row === 'object' && 'remaining' in row && typeof row.remaining === 'number' ? row.remaining : 0
-  const resetAt = row && typeof row === 'object' && 'reset_at' in row && typeof row.reset_at === 'string' ? row.reset_at : null
-  return { allowed, unavailable: false, remaining, resetAt }
+  const result = await consumeNeonRateLimit(key, maximum, windowSeconds)
+  return { allowed: result.allowed, unavailable: false, remaining: result.remaining, resetAt: result.resetAt }
 }
 
 export async function durableRateLimitResponse(scope: string, maximum = 30, windowSeconds = 60) {
