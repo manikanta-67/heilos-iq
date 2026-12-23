@@ -525,3 +525,43 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacit
     max-width: 100%;
   }
 }
+
+/* Enforce the viewport as the layout boundary on very narrow screens. */
+@media (max-width: 380px) {
+  html,
+  body,
+  .app-shell {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
+  .main-column {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
+  .page-content,
+  .module-workspace,
+  .workspace-stack,
+  .workspace-columns,
+  .overview-columns,
+  .workspace-card,
+  .panel {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .comparison-table {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
