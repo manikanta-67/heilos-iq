@@ -499,3 +499,29 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacit
 .assistant-composer .send-button:not(:disabled):active {
   transform: translateY(1px);
 }
+
+/* Keep wide comparison content scrollable inside its card on narrow screens. */
+@media (max-width: 780px) {
+  .module-workspace,
+  .workspace-stack,
+  .workspace-columns,
+  .overview-columns {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .workspace-stack > *,
+  .workspace-columns > *,
+  .overview-columns > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .comparison-table {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
