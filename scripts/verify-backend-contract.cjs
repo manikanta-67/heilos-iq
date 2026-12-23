@@ -56,7 +56,7 @@ for (const name of neonWorkerFunctions) {
   const grant = new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${name}\\(`, 'i')
   if (grant.test(neonRpc)) errors.push(`Neon worker/rate-limit function ${name} must remain private to the database owner`)
 }
-if (!/security\\s+definer[\\s\\S]{0,120}set\\s+search_path\\s+to\\s+''/i.test(neonRpc)) {
+if (!/security\s+definer[\s\S]{0,120}set\s+search_path\s+to\s+''/i.test(neonRpc)) {
   errors.push('Neon privileged RPCs must use SECURITY DEFINER with an empty search_path')
 }
 for (const fragment of ['FOR UPDATE SKIP LOCKED', "interval '180 seconds'", 'p_idempotency_key', 'auth.user_id()']) {
