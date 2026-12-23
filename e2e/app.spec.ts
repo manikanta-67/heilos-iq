@@ -1,10 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 function navButton(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\import { expect, test } from '@playwright/test'')
-  return page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', {
-    name: new RegExp(`^${escaped}(?:\\s+\\d+)?),
-  })
+  return page.locator('#primary-navigation > button.nav-item').filter({ hasText: label }).first()
 }
 
 test.describe('HEILOS IQ workspace', () => {
