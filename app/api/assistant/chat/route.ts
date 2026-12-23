@@ -128,6 +128,7 @@ export async function POST(request: NextRequest) {
 
     const recentMessages = ((messageResult.data ?? []) as MessageRow[]).reverse()
     const { memoryRecallStatus, verifiedMemoryRows, verifiedMemories } = memoryContext
+    const verifiedMemoryIds = new Set(verifiedMemoryRows.map((row) => row.id))
     const ticketRef = `RI-${String(ticket.ticket_number).padStart(5, '0')}`
     const evidenceLabels = new Map<string, string>([[ticket.id, `Case ${ticketRef}: ${ticket.subject}`]])
     for (const row of recentMessages) evidenceLabels.set(row.id, `Case message · ${formatEvidenceTime(row.created_at)}`)
