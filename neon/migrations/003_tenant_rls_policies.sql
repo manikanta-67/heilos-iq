@@ -21,6 +21,9 @@ alter table public.recalliq_api_idempotency enable row level security;
 alter table public.recalliq_api_rate_limits enable row level security;
 alter table public.recalliq_hindsight_outbox enable row level security;
 
+-- Reset inherited/public table grants before granting only the operations below.
+revoke all on all tables in schema public from public, anonymous, authenticated;
+revoke all on all sequences in schema public from public, anonymous, authenticated;
 grant usage on schema public to authenticated;
 
 -- Read and edit grants are deliberately narrower than generic CRUD.
