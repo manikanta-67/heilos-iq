@@ -2,7 +2,7 @@ name: HEILOS IQ quality gate
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, neon-auth-migration]
   pull_request:
   workflow_dispatch:
 
@@ -24,28 +24,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Install the pinned pnpm release
         uses: pnpm/action-setup@v4
         with:
           version: 12.26.0
           run_install: false
 
-      - name: Install dependencies and generate a fresh lockfile
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Upload the generated lockfile for review
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         with:
-          name: heilos-iq-pnpm-lockfile
-          path: pnpm-lock.yaml
-          if-no-files-found: warn
-          retention-days: 14
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies from the committed lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Install Chromium for browser verification
         run: pnpm exec playwright install --with-deps chromium

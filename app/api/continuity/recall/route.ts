@@ -32,6 +32,7 @@ export async function POST(request: NextRequest) {
       organisationId: String(body.organizationId),
       customerId: String(body.customerId),
       query,
+      timeoutMs: 8_000,
     })
     const candidates = results.flatMap((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return []

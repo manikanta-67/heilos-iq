@@ -47,7 +47,7 @@ function SignalIcon({ item }: { item: OperationalSignal }) {
 
 export function OperationalSignalCenter({ onNavigate }: { onNavigate: (module: string) => void }) {
   const { customers, records, commitments } = useDemoData()
-  const [now, setNow] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   const [filter, setFilter] = useState<SignalFilter>('all')
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [snoozes, setSnoozes] = useState<SnoozeMap>({})

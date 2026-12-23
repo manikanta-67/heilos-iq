@@ -221,7 +221,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-
 
 .notification-popover p { margin: 5px 0 0; color: var(--muted-foreground); font-size: 10px; }
 
-.page-content { width: min(100%, 1510px); margin: 0 auto; padding: 29px 32px 22px; }
+.page-content { min-width: 0; width: min(100%, 1510px); margin: 0 auto; padding: 29px 32px 22px; }
 
 .workspace-section { min-height: 360px; padding: 18px 0; }
 

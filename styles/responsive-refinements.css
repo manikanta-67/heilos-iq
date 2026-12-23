@@ -455,3 +455,113 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacit
   .command-palette { width: calc(100vw - 16px); max-width: calc(100vw - 16px); }
   .assistant-panel { width: calc(100vw - 16px); max-width: calc(100vw - 16px); right: 8px; }
 }
+
+/* Separate the send control row from the message field; never overlap the textarea. */
+.assistant-composer .composer-toolbar {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 10px;
+  padding: 0;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+}
+
+.assistant-composer .send-button {
+  box-sizing: border-box;
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin: 0 0 0 auto;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 8px;
+  line-height: 1;
+  align-self: center;
+}
+
+.assistant-composer .send-button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+.assistant-composer .send-button:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.assistant-composer .send-button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+/* Keep wide comparison content scrollable inside its card on narrow screens. */
+@media (max-width: 780px) {
+  .module-workspace,
+  .workspace-stack,
+  .workspace-columns,
+  .overview-columns {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .workspace-stack > *,
+  .workspace-columns > *,
+  .overview-columns > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .comparison-table {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Enforce the viewport as the layout boundary on very narrow screens. */
+@media (max-width: 380px) {
+  html,
+  body,
+  .app-shell {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
+  .main-column {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
+  .page-content,
+  .module-workspace,
+  .workspace-stack,
+  .workspace-columns,
+  .overview-columns,
+  .workspace-card,
+  .panel {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .comparison-table {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}

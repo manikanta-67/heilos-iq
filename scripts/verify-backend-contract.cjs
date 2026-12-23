@@ -15,6 +15,7 @@ const includes = (file, snippets) => {
 }
 
 const routes = [
+  'app/api/health/route.ts',
   'app/api/auth/session/route.ts', 'app/api/auth/sign-in/route.ts', 'app/api/auth/sign-up/route.ts',
   'app/api/auth/sign-out/route.ts', 'app/api/cloud/status/route.ts', 'app/api/organizations/route.ts',
   'app/api/customers/route.ts', 'app/api/cases/route.ts', 'app/api/interactions/route.ts', 'app/api/assistant/chat/route.ts',
@@ -22,6 +23,7 @@ const routes = [
   'app/api/hindsight-demo/route.ts', 'app/api/internal/hindsight-worker/route.ts',
 ]
 for (const file of [
+  'neon/migrations/001_heilos_iq_core_schema.sql', 'neon/migrations/002_tenant_rpcs_and_worker_functions.sql', 'neon/migrations/003_tenant_rls_policies.sql', 'neon/migrations/004_least_privilege_preview_repair.sql', 'NEON-MIGRATION-STATUS.md',
   '.env.example', 'proxy.ts', 'next.config.mjs', 'lib/supabase/server.ts', 'lib/supabase/admin.ts',
   'lib/server/auth.ts', 'lib/server/http.ts', 'lib/server/rate-limit.ts', 'lib/server/api-validation.mjs', 'lib/server/api-validation.d.mts', 'scripts/test-api-validation.cjs', 'lib/server/hindsight.ts',
   'lib/server/hindsight-tenant.ts', 'lib/server/hindsight-recall-policy.mjs', 'lib/server/hindsight-recall-policy.d.mts', 'scripts/test-hindsight-recall-policy.cjs', 'scripts/test-hindsight-scheduler.cjs', 'lib/server/gemini-generate-content.ts', 'scripts/test-gemini-provider.cjs', 'lib/server/idempotency-key.mjs', 'lib/server/idempotency-key.d.mts', 'lib/server/hindsight-worker-policy.mjs', 'lib/server/hindsight-worker-policy.d.mts', 'scripts/test-idempotency-worker-policy.cjs', 'lib/server/hindsight-content.mjs', 'lib/server/hindsight-content.d.mts', 'scripts/test-hindsight-content.cjs', 'lib/server/hindsight-url-policy.mjs', 'lib/server/hindsight-url-policy.d.mts', 'lib/server/hindsight-config-policy.mjs', 'lib/server/hindsight-config-policy.d.mts', 'lib/server/hindsight-recall-results.mjs', 'lib/server/hindsight-recall-results.d.mts', 'scripts/test-hindsight-recall-results.cjs', 'lib/server/client-ip-policy.mjs', 'lib/server/client-ip-policy.d.mts', 'lib/server/bounded-response.mjs', 'lib/server/bounded-response.d.mts',
@@ -29,6 +31,76 @@ for (const file of [
   'docs/BACKEND-ARCHITECTURE.md', 'docs/HINDSIGHT-INTEGRATION.md', 'docs/DEPLOYMENT.md',
   'docs/FRONTEND-API-CONTRACT.md', 'SECURITY.md', '.github/workflows/hindsight-worker.yml', ...routes,
 ]) requireFile(file)
+
+const neonRls = read('neon/migrations/003_tenant_rls_policies.sql')
+const neonRepair = read('neon/migrations/004_least_privilege_preview_repair.sql')
+const neonTables = [
+  'organisations', 'organisation_members', 'customers', 'conversations', 'tickets',
+  'messages', 'commitments', 'resolutions', 'ticket_events', 'customer_memory_banks',
+  'memory_operations', 'audit_events', 'recalliq_api_idempotency',
+  'recalliq_api_rate_limits', 'recalliq_hindsight_outbox',
+]
+for (const table of neonTables) {
+  if (!new RegExp(`alter\\s+table\\s+public\\.${table}\\s+enable\\s+row\\s+level\\s+security`, 'i').test(neonRls)) {
+    errors.push(`Neon RLS migration must enable row-level security on ${table}`)
+  }
+}
+if (!neonRls.includes('revoke all on all tables in schema public from public, anonymous, authenticated')) {
+  errors.push('Neon RLS migration must reset inherited/public table grants before explicit grants')
+}
+if (!neonRls.includes('grant select, update on public.organisations to authenticated')) errors.push('Neon organisations must not be directly insertable by browser clients')
+if (!neonRls.includes('grant select, update on public.customers to authenticated')) errors.push('Neon customer creation must use the tenant-checked RPC')
+if (!neonRls.includes('grant select on public.conversations, public.tickets, public.messages')) errors.push('Neon conversation, ticket and message writes must use trusted server RPCs')
+if (!neonRls.includes('revoke all on public.recalliq_api_idempotency, public.recalliq_api_rate_limits')) errors.push('Neon internal infrastructure must remain private')
+for (const policy of ['organisations_insert_creator','audit_events_insert_org_member','ticket_events_insert_org_member']) {
+  if (neonRls.includes(`create policy ${policy}`)) errors.push(`Neon policy ${policy} would permit an unnecessary direct insert`)
+}
+for (const snippet of [
+  'drop policy if exists organisations_insert_creator',
+  'revoke all on all tables in schema public from public, anonymous, authenticated',
+  'revoke all on all sequences in schema public from public, anonymous, authenticated',
+  'grant select, update on public.organisations to authenticated',
+  'grant select, update on public.customers to authenticated',
+  'revoke all on public.recalliq_api_idempotency',
+]) {
+  if (!neonRepair.includes(snippet)) errors.push(`Neon preview repair is missing: ${snippet}`)
+}
+const neonRpc = read('neon/migrations/002_tenant_rpcs_and_worker_functions.sql')
+const neonAppFunctions = [
+  'recalliq_cloud_readiness', 'recalliq_create_organisation', 'recalliq_create_customer',
+  'recalliq_create_ticket', 'record_recalliq_message',
+]
+const neonWorkerFunctions = [
+  'claim_recalliq_hindsight_outbox', 'complete_recalliq_hindsight_outbox',
+  'fail_recalliq_hindsight_outbox', 'consume_recalliq_rate_limit',
+]
+for (const name of [...neonAppFunctions, ...neonWorkerFunctions]) {
+  if (!neonRpc.includes(`CREATE OR REPLACE FUNCTION public.${name}(`)) errors.push(`Neon RPC migration is missing ${name}`)
+  if (!new RegExp(`REVOKE ALL ON FUNCTION public\\.${name}\\([\\s\\S]*?FROM PUBLIC, anonymous, authenticated;`, 'i').test(neonRpc)) {
+    errors.push(`Neon RPC ${name} must explicitly revoke default browser/PUBLIC execution`)
+  }
+}
+for (const name of neonAppFunctions) {
+  if (!new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${name}\\([\\s\\S]*?TO authenticated;`, 'i').test(neonRpc)) {
+    errors.push(`Neon application RPC ${name} must grant execution only to authenticated users`)
+  }
+}
+for (const name of neonWorkerFunctions) {
+  const grant = new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${name}\\(`, 'i')
+  if (grant.test(neonRpc)) errors.push(`Neon worker/rate-limit function ${name} must remain private to the database owner`)
+}
+if (!/security\s+definer[\s\S]{0,120}set\s+search_path\s+to\s+''/i.test(neonRpc)) {
+  errors.push('Neon privileged RPCs must use SECURITY DEFINER with an empty search_path')
+}
+for (const fragment of ["interval '180 seconds'", 'p_idempotency_key', 'auth.user_id()']) {
+  if (!neonRpc.includes(fragment)) errors.push(`Neon RPC migration is missing hardening fragment: ${fragment}`)
+}
+if (!neonRpc.includes('FROM PUBLIC, anonymous, authenticated')) errors.push('Neon private worker routines must not be exposed through the Data API')
+if (!/for\s+update\s+skip\s+locked/i.test(neonRpc)) errors.push('Neon outbox claim must use SKIP LOCKED to avoid concurrent worker collisions')
+const neonStatus = read('NEON-MIGRATION-STATUS.md')
+if (!neonStatus.includes('does not yet power the production application') || !neonStatus.includes('002_tenant_rpcs_and_worker_functions.sql')) {
+  errors.push('Neon cutover status must clearly distinguish database readiness from application production cutover')
+}
 
 const migration = read('supabase/pending-migrations/20261219230000_recalliq_live_schema_security_and_memory.sql')
 const expectedTables = [

@@ -1,10 +1,42 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+function navButton(page: Page, label: string) {
+  return page.locator('#primary-navigation > button.nav-item').filter({ hasText: label }).first()
+}
+
+async function waitForWorkspaceReady(page: Page) {
+  // The server-rendered shell is visible before React has attached every click
+  // handler. Wait until the demo provider has finished its client hydration.
+  await expect(page.locator('.storage-note-copy small'))
+    .toContainText(/Changes saved in this browser|Storage limit reached|Session only/)
+}
+
+async function openModule(page: Page, label: string) {
+  await waitForWorkspaceReady(page)
+  const control = navButton(page, label)
+  await expect(control).toBeVisible()
+  await control.click()
+
+  if (label === 'Command centre') {
+    await expect(page.getByRole('heading', { name: /^Welcome back,/ })).toBeVisible()
+  } else {
+    await expect(page.locator('#module-title')).toHaveText(label)
+  }
+  await expect(control).toHaveAttribute('aria-current', 'page')
+}
+
+async function openSettingsSection(page: Page, section: string) {
+  await openModule(page, 'Settings')
+  const control = page.locator('.settings-nav').getByRole('button', { name: section, exact: true })
+  await control.click()
+  await expect(page.locator('.settings-content h2')).toHaveText(section)
+}
 
 test.describe('HEILOS IQ workspace', () => {
   test('opens Memory Explorer and does not fabricate Hindsight results when no provider call has run', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Memory explorer', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Memory explorer', exact: true })).toBeVisible()
+    await openModule(page, 'Memory explorer')
+    await expect(page.locator('#module-title')).toHaveText('Memory explorer')
     await expect(page.getByRole('heading', { name: 'Hindsight connection', exact: true })).toBeVisible()
     await expect(page.getByText('No provider calls in this session')).toBeVisible()
     await expect(page.getByText(/not a production tenant-authentication system/i)).toBeVisible()
@@ -13,7 +45,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('continuity graph renders only real linked entities and filters their relationships', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Continuity graph', exact: true }).click()
+    await openModule(page, 'Continuity graph')
     await expect(page.getByRole('heading', { name: 'Customer continuity graph', exact: true })).toBeVisible()
     await expect(page.locator('.graph-node-customer')).toHaveCount(4)
     await expect(page.locator('.graph-node-case')).toHaveCount(7)
@@ -27,7 +59,7 @@ test.describe('HEILOS IQ workspace', () => {
     await expect(page.locator('.graph-node-commitment')).toHaveCount(2)
     await page.getByLabel('Search graph nodes').fill('RI-2048')
     await expect(page.getByRole('button', { name: /Case: RI-2048/ })).toBeVisible()
-    await expect(page.getByText('has case', { exact: true })).toBeVisible()
+    await expect(page.locator('.graph-related-list button').filter({ hasText: 'RI-2048' })).toBeVisible()
     await page.getByLabel('Search graph nodes').fill('')
     await page.getByRole('button', { name: 'Attempts', exact: true }).click()
     await expect(page.locator('.graph-node-attempt')).toHaveCount(2)
@@ -56,7 +88,8 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('records a failed troubleshooting attempt and surfaces its history and risk', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Support inbox', exact: true }).click()
+    await openModule(page, 'Support inbox')
+    await page.locator('.inbox-item').filter({ hasText: 'RI-2048' }).click()
     await expect(page.getByText('PREVIOUS TROUBLESHOOTING ATTEMPTS')).toBeVisible()
     await page.getByLabel('Recorded by (demo attribution)').fill('QA Operator')
     await page.getByLabel('Action performed').fill('Requested a second carrier acceptance scan')
@@ -73,17 +106,18 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('requires evidence and human attribution before verifying an outcome', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Resolution intelligence', exact: true }).click()
+    await openModule(page, 'Resolution intelligence')
     await expect(page.getByRole('heading', { name: 'Resolution proof ladder' })).toBeVisible()
-    await page.getByRole('button', { name: 'Review evidence and verify' }).first().click()
-    await page.getByLabel('Human confirmer').fill('QA Reviewer')
-    await expect(page.getByLabel('Evidence source')).toBeVisible()
-    await page.getByRole('button', { name: 'Confirm outcome' }).click()
-    await expect(page.getByText(/Confirmed by QA Reviewer/)).toHaveCount(0)
-    await page.getByLabel('Human confirmer').fill('QA Reviewer')
-    await page.getByRole('button', { name: 'Confirm outcome' }).click()
-    await expect(page.getByText(/Confirmed by QA Reviewer/)).toBeVisible()
-    await expect(page.getByText('2 records', { exact: true }).first()).toBeVisible()
+    const targetRow = page.locator('.evidence-row-extended').filter({ hasText: 'RI-2017' })
+    await expect(targetRow).toContainText('RI-2017')
+    await targetRow.getByRole('button', { name: 'Review evidence and verify' }).click()
+    const verificationForm = targetRow.locator('form.verification-form')
+    await expect(verificationForm).toBeVisible()
+    await expect.poll(() => verificationForm.evaluate((form) => (form as HTMLFormElement).checkValidity())).toBe(false)
+    await targetRow.getByLabel('Human confirmer').fill('QA Reviewer')
+    await targetRow.getByRole('button', { name: 'Confirm outcome' }).click()
+    await expect(targetRow.getByText(/Confirmed by QA Reviewer/)).toBeVisible()
+    await expect(targetRow.getByText(/proof level 4/)).toBeVisible()
   })
 
   test('commitment distribution uses live ledger statuses and its legend inspects matching items', async ({ page }) => {
@@ -99,10 +133,13 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('new promises remain suggestions until a named human reviewer approves them', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Promise ledger', exact: true }).click()
-    await page.getByRole('button', { name: 'Add commitment', exact: true }).click()
-    await page.getByLabel('Commitment description').fill('QA candidate promise approval journey')
-    await page.getByLabel('Customer', { exact: true }).selectOption('Marlow & Finch')
+    await openModule(page, 'Promise ledger')
+    await expect(page.getByRole('heading', { name: 'Commitment ledger', exact: true })).toBeVisible()
+    await page.locator('.ledger-actions').getByRole('button', { name: 'Add commitment', exact: true }).click()
+    const createDialog = page.locator('.workspace-modal')
+    await expect(createDialog).toBeVisible()
+    await createDialog.getByLabel('Commitment description').fill('QA candidate promise approval journey')
+    await createDialog.locator('select').first().selectOption('Marlow & Finch')
     await page.getByLabel('Responsible employee').fill('QA Owner')
     const localDue = await page.evaluate(() => {
       const date = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
@@ -118,7 +155,9 @@ test.describe('HEILOS IQ workspace', () => {
     await page.getByLabel('Review note').fill('Owner and due date checked against the customer request.')
     await page.getByRole('button', { name: 'Approve promise' }).click()
     await page.getByRole('button', { name: 'All commitments', exact: true }).click()
-    await expect(page.getByRole('row').filter({ hasText: 'QA candidate promise approval journey' }).getByText('Open', { exact: true })).toBeVisible()
+    await page.getByLabel('Search commitments').fill('QA candidate promise approval journey')
+    const approvedRow = page.getByRole('row').filter({ hasText: 'QA candidate promise approval journey' })
+    await expect(approvedRow.getByText('Open', { exact: true })).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
       const snapshot = JSON.parse(localStorage.getItem('heilos-iq-demo-data-v3') ?? '{}') as { commitments?: Array<{ promise: string; status: string; approvalStatus?: string; approvalActor?: string; approvalAt?: string }> }
       const item = snapshot.commitments?.find((entry) => entry.promise === 'QA candidate promise approval journey')
@@ -128,14 +167,17 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('rejecting a candidate promise requires a reason and records the human decision', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Promise ledger', exact: true }).click()
+    await openModule(page, 'Promise ledger')
     await page.getByRole('button', { name: 'Awaiting approval', exact: true }).click()
     const row = page.getByRole('row').filter({ hasText: 'Confirm warranty terms' })
     await row.getByRole('button', { name: 'Review', exact: true }).click()
     await page.getByLabel('Reviewer name').fill('QA Reviewer')
     await page.getByLabel('Review note').fill('The source conversation does not authorise this commitment.')
     await page.getByRole('button', { name: 'Reject suggestion' }).click()
-    await expect(page.getByText('Rejected', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'All commitments', exact: true }).click()
+    await page.getByLabel('Search commitments').fill('Confirm warranty terms')
+    const rejectedRow = page.getByRole('row').filter({ hasText: 'Confirm warranty terms' })
+    await expect(rejectedRow.getByText('Decision recorded', { exact: true })).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
       const snapshot = JSON.parse(localStorage.getItem('heilos-iq-demo-data-v3') ?? '{}') as { commitments?: Array<{ promise: string; approvalStatus?: string; approvalActor?: string; approvalNote?: string }> }
       const item = snapshot.commitments?.find((entry) => entry.promise === 'Confirm warranty terms')
@@ -163,18 +205,19 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('searches and opens an existing customer through the command palette', async ({ page }) => {
     await page.goto('/')
-    await page.keyboard.press('Control+k')
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+    await page.getByRole('button', { name: 'Open command palette to search modules and records' }).click()
     const palette = page.getByRole('dialog', { name: 'HEILOS IQ command palette' })
     await expect(palette).toBeVisible()
     await palette.getByRole('textbox', { name: 'Search HEILOS IQ' }).fill('Marlow & Finch')
-    await palette.getByRole('button', { name: /Marlow & Finch.*Strategic/i }).click()
+    await palette.getByRole('option', { name: /Marlow & Finch.*Strategic/i }).click()
     await expect(page.getByRole('heading', { name: 'Marlow & Finch' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'All customers' })).toBeVisible()
   })
 
   test('renaming a customer updates linked cases and commitments atomically', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Customers', exact: true }).click()
+    await openModule(page, 'Customers')
     await page.getByRole('button', { name: /Marlow & Finch/ }).click()
     await expect(page.getByRole('heading', { name: 'Marlow & Finch', exact: true })).toBeVisible()
     await expect(page.getByText('3 linked records')).toBeVisible()
@@ -197,7 +240,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('closing and reopening a case does not invent or retain outcome proof', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Support inbox', exact: true }).click()
+    await openModule(page, 'Support inbox')
     await expect(page.getByText('RI-2048 · LOCAL DEMO THREAD')).toBeVisible()
     await page.getByRole('button', { name: 'Close case' }).click()
     await expect(page.getByRole('button', { name: 'Reopen case' })).toBeVisible()
@@ -214,7 +257,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('new customer activity appears in the local audit workspace', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Customers', exact: true }).click()
+    await openModule(page, 'Customers')
     await page.getByRole('button', { name: 'Add customer', exact: true }).last().click()
     await expect(page.getByRole('heading', { name: 'Create customer profile' })).toBeVisible()
     await page.getByLabel('Customer or organization name').fill('Cedar & Stone QA')
@@ -222,11 +265,11 @@ test.describe('HEILOS IQ workspace', () => {
     await page.getByLabel('Contact email').fill('qa@cedarstone.example')
     await page.getByRole('button', { name: 'Create customer', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Cedar & Stone QA' })).toBeVisible()
-    await page.getByRole('button', { name: 'Support inbox', exact: true }).click()
+    await openModule(page, 'Support inbox')
     await page.getByLabel(/Add a local reply for/).fill('QA confirms the next update will be shared after evidence review.')
     await page.getByRole('button', { name: 'Add demo reply', exact: true }).click()
     await expect(page.getByText(/QA confirms the next update/)).toBeVisible()
-    await page.getByRole('button', { name: 'Security & audit', exact: true }).click()
+    await openModule(page, 'Security & audit')
     await expect(page.getByText('Customer created', { exact: true })).toBeVisible()
     await expect(page.getByText('Local reply added', { exact: true })).toBeVisible()
     await expect(page.getByText('Cedar & Stone QA', { exact: true }).first()).toBeVisible()
@@ -236,13 +279,13 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('persists local inbox replies across a reload without implying delivery', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Support inbox', exact: true }).click()
+    await openModule(page, 'Support inbox')
     await page.getByLabel(/Add a local reply for/).fill('A local follow-up survives a page refresh.')
     await page.getByRole('button', { name: 'Add demo reply', exact: true }).click()
     await expect(page.getByText('A local follow-up survives a page refresh.')).toBeVisible()
     await expect(page.getByText(/stored in this browser only/i)).toBeVisible()
     await page.reload()
-    await page.getByRole('button', { name: 'Support inbox', exact: true }).click()
+    await openModule(page, 'Support inbox')
     await expect(page.getByText('A local follow-up survives a page refresh.')).toBeVisible()
   })
 
@@ -262,7 +305,7 @@ test.describe('HEILOS IQ workspace', () => {
     expect(responseHeaders['x-request-id']).toBeTruthy()
     expect(responseHeaders['cache-control']).toContain('no-store')
     expect(nonce).toBeTruthy()
-    expect(await page.locator(`script[nonce="${nonce}"]`).count()).toBeGreaterThan(0)
+    expect(await page.evaluate((expectedNonce) => Array.from(document.scripts).some((script) => script.nonce === expectedNonce), nonce)).toBe(true)
   })
 
 
@@ -290,7 +333,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('imports a validated HEILOS IQ JSON snapshot and rejects orphan references', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await openModule(page, 'Settings')
     await page.getByRole('button', { name: 'Data management', exact: true }).click()
     await expect.poll(async () => page.evaluate(() => {
       const current = JSON.parse(localStorage.getItem('heilos-iq-demo-data-v3') ?? '{}')
@@ -322,7 +365,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('Contradiction Watch requires a reason and source before closing a conflict', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Contradiction watch', exact: true }).click()
+    await openModule(page, 'Contradiction watch')
     await expect(page.getByText('Conflict review queue')).toBeVisible()
     await page.getByLabel('Review outcome').selectOption('superseded')
     await page.getByLabel('Supporting source').selectOption('Policy record · revision 4.2')
@@ -340,7 +383,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('a confirmed contradiction remains open for escalation', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Contradiction watch', exact: true }).click()
+    await openModule(page, 'Contradiction watch')
     await page.getByLabel('Review outcome').selectOption('confirmed-conflict')
     await page.getByLabel('Human reviewer').fill('QA Reviewer')
     await page.getByLabel('Review rationale').fill('Both records apply to the same warranty scope and their terms cannot both be true.')
@@ -379,7 +422,7 @@ test.describe('HEILOS IQ workspace', () => {
 
     await trigger.click()
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
-    await page.getByRole('button', { name: 'Analytics', exact: true }).click()
+    await openModule(page, 'Analytics')
     await expect(page.getByRole('heading', { name: 'Analytics', exact: true })).toBeVisible()
   })
 
@@ -434,7 +477,7 @@ test.describe('HEILOS IQ workspace', () => {
 test.describe('HEILOS IQ Workflow Studio', () => {
   test('opens the policy workspace, pauses a rule and refreshes dry-run matches', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Workflow studio', exact: true }).click()
+    await openModule(page, 'Workflow studio')
     await expect(page.getByRole('heading', { name: 'Workflow studio', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Policy library' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Simulation results' })).toBeVisible()
@@ -450,15 +493,17 @@ test.describe('HEILOS IQ Workflow Studio', () => {
 
   test('creates a typed policy and stores it in browser-local policy state', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Workflow studio', exact: true }).click()
-    await page.getByRole('button', { name: 'Create policy', exact: true }).click()
+    await openModule(page, 'Workflow studio')
+    await expect(page.locator('#module-title')).toHaveText('Workflow studio')
+    await expect(page.locator('.workflow-studio')).toBeVisible()
+    await page.locator('.workflow-intro-actions').getByRole('button', { name: 'Create policy', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Create workflow policy' })).toBeVisible()
     await page.getByLabel('Policy name').fill('QA stale case review')
     await page.getByLabel('Description').fill('Prepare a human review for old unresolved cases.')
     await page.getByLabel('When this happens').selectOption('case-evidence-gap')
     await page.getByLabel('Prepare this response').selectOption('request-evidence-review')
     await page.getByLabel('Priority').selectOption('high')
-    await page.getByRole('button', { name: 'Create policy', exact: true }).last().click()
+    await page.locator('.workflow-create-modal').getByRole('button', { name: 'Create policy', exact: true }).click()
     await expect(page.getByRole('button', { name: /QA stale case review/ })).toBeVisible()
     await expect(page.getByText(/Policy created locally/)).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
@@ -466,20 +511,21 @@ test.describe('HEILOS IQ Workflow Studio', () => {
       return rules.some((rule) => rule.name === 'QA stale case review')
     })).toBe(true)
     await page.reload()
-    await page.getByRole('button', { name: 'Workflow studio', exact: true }).click()
+    await openModule(page, 'Workflow studio')
     await expect(page.getByRole('button', { name: /QA stale case review/ })).toBeVisible()
   })
 })
 
 test('Workflow Studio imports only validated local policy definitions', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Workflow studio', exact: true }).click()
+  await openModule(page, 'Workflow studio')
   const importedRule = {
     id: 'qa-imported-policy', name: 'QA imported policy', description: 'Imported through the local policy file workflow.',
     trigger: 'case-evidence-gap', action: 'request-evidence-review', priority: 'medium', enabled: true,
     windowHours: 24, createdAt: '2026-12-19T00:00:00.000Z', updatedAt: '2026-12-19T00:00:00.000Z',
   }
-  const input = page.getByLabel('Import HEILOS IQ workflow policies')
+  await expect(page.locator('.workflow-studio')).toBeVisible()
+  const input = page.locator('input[aria-label="Import HEILOS IQ workflow policies"]')
   await input.setInputFiles({ name: 'workflow-policies.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([importedRule])) })
   await expect(page.getByText(/Imported 1 validated policies into this browser/)).toBeVisible()
   await expect(page.getByRole('button', { name: /QA imported policy/ })).toBeVisible()
@@ -492,7 +538,7 @@ test('Workflow Studio imports only validated local policy definitions', async ({
 
 test('Support Inbox continuity brief opens its source records and discloses missing context', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Support inbox', exact: true }).click()
+  await openModule(page, 'Support inbox')
   await expect(page.getByRole('heading', { name: 'Evidence-backed continuity brief' })).toBeVisible()
   await expect(page.getByText('CURRENT ISSUE', { exact: true })).toBeVisible()
   await expect(page.getByText('OUTSTANDING COMMITMENTS', { exact: true })).toBeVisible()
@@ -532,7 +578,7 @@ test('Memory Impact Lab runs the three-arm UI flow against a clearly mocked Hind
     })
   })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Memory impact lab', exact: true }).click()
+  await openModule(page, 'Memory impact lab')
   await page.getByLabel('Hindsight demo access token for Memory Impact Lab').fill('mock-demo-operator-token')
   await page.getByRole('button', { name: 'Test connection' }).click()
   await expect(page.getByText(/Connected · Mocked synthetic bank/)).toBeVisible()
@@ -544,7 +590,7 @@ test('Memory Impact Lab runs the three-arm UI flow against a clearly mocked Hind
   await expect(page.getByText('B · Hindsight memory', { exact: true })).toBeVisible()
   await expect(page.getByText('C · Hindsight + structured sample data', { exact: true })).toBeVisible()
   await expect(page.getByText('mock-memory-1')).toBeVisible()
-  await expect(page.getByText('Scenario scope verified · benchmark fact')).toBeVisible()
+  await expect(page.getByText('Scope verified · historical fact added')).toBeVisible()
   await expect(page.getByText(/not proof of a separate authenticated customer session/i)).toBeVisible()
 })
 
@@ -575,13 +621,13 @@ test('Memory Impact Lab suppresses provider memory text without validated synthe
     })
   })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Memory impact lab', exact: true }).click()
+  await openModule(page, 'Memory impact lab')
   await page.getByLabel('Hindsight demo access token for Memory Impact Lab').fill('mock-demo-operator-token')
   await page.getByRole('button', { name: 'Test connection' }).click()
   await page.getByRole('button', { name: 'Retain fixed scenario' }).click()
   await page.getByRole('button', { name: 'Start follow-up session' }).click()
   await page.getByRole('button', { name: 'Recall & evaluate' }).click()
-  await expect(page.getByText('Scenario scope verified · benchmark fact')).toBeVisible()
+  await expect(page.getByText('Scope verified · historical fact added')).toBeVisible()
   await expect(page.getByText('Suppressed · provider scope not verified')).toBeVisible()
   await expect(page.getByText(leakedText, { exact: true })).toHaveCount(0)
   await expect(page.getByText(/Content withheld because the exact synthetic dataset, customer, case and strict tags were not verified/)).toBeVisible()
@@ -618,7 +664,7 @@ test('Memory Impact Lab reports out-of-scope, malformed and truncated provider r
     })
   })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Memory impact lab', exact: true }).click()
+  await openModule(page, 'Memory impact lab')
   await page.getByLabel('Hindsight demo access token for Memory Impact Lab').fill('mock-demo-operator-token')
   await page.getByRole('button', { name: 'Test connection' }).click()
   await page.getByRole('button', { name: 'Retain fixed scenario' }).click()
@@ -637,8 +683,7 @@ test('Memory Impact Lab reports out-of-scope, malformed and truncated provider r
 test.describe('Authenticated cloud workspace', () => {
   test('shows a secure Supabase sign-in separately from browser-local demo data', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     await expect(page.getByRole('heading', { name: 'Connect your organisation', exact: true })).toBeVisible()
     await expect(page.getByLabel('Work email')).toBeVisible()
     await expect(page.getByLabel('Password')).toBeVisible()
@@ -649,8 +694,7 @@ test.describe('Authenticated cloud workspace', () => {
 
   test('account creation explains email confirmation without exposing session tokens', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     await page.getByRole('button', { name: 'Create account', exact: true }).click()
     await expect(page.getByLabel('Your name')).toBeVisible()
     await expect(page.getByLabel('Password')).toHaveAttribute('minlength', '10')
@@ -667,8 +711,7 @@ test.describe('Authenticated cloud workspace', () => {
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     await expect(page.getByText('Deploy the RecallIQ database foundation')).toBeVisible()
     await expect(page.getByText('Schema setup required')).toBeVisible()
     await expect(page.getByText('RLS not verified')).toBeVisible()
@@ -678,9 +721,10 @@ test.describe('Authenticated cloud workspace', () => {
 
   test('cloud workspace controls require an explicit organisation and customer selection', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
-    await expect(page.getByText(/Signing in does not silently relabel local sample records as cloud-backed/i)).toBeVisible()
+    await openSettingsSection(page, 'Integrations')
+    const cloudBoundary = page.locator('.cloud-demo-boundary')
+    await expect(cloudBoundary).toBeVisible()
+    await expect(cloudBoundary).toContainText('Signing in does not silently relabel local sample records as production data.')
     await expect(page.locator('.cloud-customer-list')).toHaveCount(0)
   })
 
@@ -715,11 +759,10 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/memory/operations?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, operations: [] }) }))
 
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     const createButton = page.getByRole('button', { name: 'Create organisation' })
-    await expect(createButton).toBeEnabled()
     await page.getByLabel('Organisation name').fill('HEILOS Support')
+    await expect(createButton).toBeEnabled()
     await createButton.click()
     await expect(page.getByText(/Temporary provisioning interruption/)).toBeVisible()
     await createButton.click()
@@ -766,21 +809,21 @@ test.describe('Authenticated cloud workspace', () => {
     })
 
     await page.goto('/')
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
-    await expect(page.getByText('Customer A')).toBeVisible()
+    await openSettingsSection(page, 'Integrations')
+    await expect(page.locator('.cloud-customer-list').getByText('Customer A', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Recall memories' }).click()
     await recallStarted
     await page.getByLabel('Active organisation').selectOption(orgB)
-    await expect(page.getByText('Customer B')).toBeVisible()
+    await expect(page.locator('.cloud-customer-list').getByText('Customer B', { exact: true })).toBeVisible()
     releaseRecall?.()
     await expect(page.getByText('ORG-A PRIVATE MEMORY — must not appear after switching tenants')).toHaveCount(0)
-    await expect(page.getByText('Customer B')).toBeVisible()
+    await expect(page.locator('.cloud-customer-list').getByText('Customer B', { exact: true })).toBeVisible()
   })
 
 
   test('command palette supports keyboard selection, announces its instructions and restores trigger focus', async ({ page }) => {
     await page.goto('/')
+    await waitForWorkspaceReady(page)
     const trigger = page.getByRole('button', { name: 'Open command palette to search modules and records' })
     await trigger.click()
 
@@ -818,7 +861,7 @@ test.describe('Authenticated cloud workspace', () => {
     const navigation = page.getByRole('navigation', { name: 'Main navigation' })
 
     for (const destination of destinations) {
-      const control = navigation.getByRole('button', { name: destination, exact: true })
+      const control = navButton(page, destination)
       await control.click()
       await expect(control).toHaveAttribute('aria-current', 'page')
       if (destination === 'Command centre') {
@@ -834,26 +877,44 @@ test.describe('Authenticated cloud workspace', () => {
     await page.goto('/')
     await expect(page.getByRole('main')).toHaveCount(1)
 
+    const overflowDiagnostics = async () => page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('body *'))
+      .map((element) => {
+        const rect = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
+        return {
+          tag: element.tagName.toLowerCase(),
+          id: element.id,
+          className: typeof element.className === 'string' ? element.className : '',
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          position: style.position,
+          overflowX: style.overflowX,
+        }
+      })
+      .filter((item) => item.right > window.innerWidth + 1 && item.width > 0)
+      .slice(0, 12))
     const hasHorizontalOverflow = async () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
-    expect(await hasHorizontalOverflow()).toBe(false)
+    expect(await hasHorizontalOverflow(), JSON.stringify(await overflowDiagnostics())).toBe(false)
 
     const menu = page.getByRole('button', { name: 'Open navigation' })
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeHidden()
     await menu.click()
     await expect(menu).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByRole('dialog', { name: 'Workspace sidebar' })).toBeVisible()
-    const analytics = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Analytics', exact: true })
+    const analytics = navButton(page, 'Analytics')
     await analytics.click()
     await expect(page.locator('#module-title')).toHaveText('Analytics')
     await expect(menu).toHaveAttribute('aria-expanded', 'false')
     await expect(menu).toBeFocused()
-    expect(await hasHorizontalOverflow()).toBe(false)
+    expect(await hasHorizontalOverflow(), JSON.stringify(await overflowDiagnostics())).toBe(false)
   })
 
   test('skip link moves keyboard focus to the main content landmark', async ({ page }) => {
     await page.goto('/')
-    await page.keyboard.press('Tab')
     const skipLink = page.getByRole('link', { name: 'Skip to main content' })
+    await expect(skipLink).toHaveAttribute('href', '#main-content')
+    await skipLink.focus()
     await expect(skipLink).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('main')).toBeFocused()

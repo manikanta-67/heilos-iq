@@ -1,0 +1,65 @@
+name: HEILOS IQ live integration smoke
+
+on:
+  push:
+    branches: [neon-auth-migration]
+    paths:
+      - 'app/api/demo/assistant/**'
+      - 'app/api/hindsight-demo/**'
+      - 'lib/server/hindsight.ts'
+      - 'lib/server/gemini-generate-content.ts'
+      - 'lib/server/http.ts'
+      - 'proxy.ts'
+      - '.github/workflows/live-integration-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Verify GitHub Pages → Render → Gemini + Hindsight
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      API_BASE: https://heilos-iq-3cdq.onrender.com
+      PREVIEW_ORIGIN: https://manikanta-67.github.io
+    steps:
+      - name: Verify CORS preflight for the static website
+        shell: bash
+        run: |
+          set -euo pipefail
+          for endpoint in /api/demo/assistant /api/hindsight-demo; do
+            code=$(curl --silent --show-error --output /tmp/preflight.body --dump-header /tmp/preflight.headers --write-out '%{http_code}' \
+              --request OPTIONS "${API_BASE}${endpoint}" \
+              --header "Origin: ${PREVIEW_ORIGIN}" \
+              --header 'Access-Control-Request-Method: POST' \
+              --header 'Access-Control-Request-Headers: content-type')
+            test "${code}" = "204" || { cat /tmp/preflight.body; cat /tmp/preflight.headers; exit 1; }
+            grep -qi "access-control-allow-origin: ${PREVIEW_ORIGIN}" /tmp/preflight.headers
+          done
+          echo "GitHub Pages origin is allowed only for the two synthetic demo APIs."
+
+      - name: Verify Hindsight bank, retain, and recall
+        shell: bash
+        run: |
+          set -euo pipefail
+          headers=(-H "Origin: ${PREVIEW_ORIGIN}" -H 'Sec-Fetch-Site: cross-site' -H 'Content-Type: application/json')
+          status=$(curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 --max-time 75 "${API_BASE}/api/hindsight-demo" --request POST "${headers[@]}" --data '{"action":"status"}')
+          echo "${status}" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const x=JSON.parse(s);if(!x.ok||x.action!=='status'||x.status!=='connected')process.exit(1);console.log('Hindsight bank verified.')})"
+          retained=$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 3 --max-time 75 "${API_BASE}/api/hindsight-demo" --request POST "${headers[@]}" --data '{"action":"retain"}')
+          echo "${retained}" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const x=JSON.parse(s);if(!x.ok||x.action!=='retain'||x.status!=='retained')process.exit(1);console.log('Hindsight synchronous retain verified.')})"
+          recalled=$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 3 --max-time 75 "${API_BASE}/api/hindsight-demo" --request POST "${headers[@]}" --data '{"action":"recall"}')
+          echo "${recalled}" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const x=JSON.parse(s);if(!x.ok||x.action!=='recall'||!(x.resultCount>0)||!Array.isArray(x.memories)||!x.memories.length)process.exit(1);console.log('Hindsight recall returned '+x.resultCount+' real synthetic memories.')})"
+
+      - name: Verify live Gemini answer with Hindsight context
+        shell: bash
+        run: |
+          set -euo pipefail
+          response=$(curl --silent --show-error --retry 3 --retry-all-errors --retry-delay 4 --max-time 90 --write-out '\nHTTP_STATUS:%{http_code}' "${API_BASE}/api/demo/assistant" \
+            --request POST \
+            --header "Origin: ${PREVIEW_ORIGIN}" \
+            --header 'Sec-Fetch-Site: cross-site' \
+            --header 'Content-Type: application/json' \
+            --data '{"question":"Who owns the follow-up for case RI-2048, and what evidence is still needed before confirming delivery?"}')
+          echo "${response}" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const [body,status]=s.split('\\nHTTP_STATUS:');let x;try{x=JSON.parse(body)}catch(e){console.error(body);process.exit(1)}if(Number(status)!==200||!x.ok||typeof x.answer!=='string'||!x.answer.trim()||!['gemini-3.8-flash','gemini-3.5-flash-lite'].includes(x.model)||x.memoryStatus!=='available'){console.error(JSON.stringify({status,code:x.code,message:x.message,model:x.model,memoryStatus:x.memoryStatus}));process.exit(1)}console.log('Gemini returned a real answer using Hindsight memory with '+x.model+'.')})"

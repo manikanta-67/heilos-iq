@@ -42,6 +42,7 @@ const initialMessage: ChatMessage = {
 const allowedFileTypes = new Set(['application/pdf', 'text/csv', 'text/plain', 'image/png', 'image/jpeg', 'image/webp'])
 const maximumFileSize = MAX_CHAT_ATTACHMENT_SIZE
 const CHAT_STORAGE_KEY = 'heilos-iq-assistant-history-v1'
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://heilos-iq-3cdq.onrender.com').replace(/\/+$/, '')
 
 type AssistantMode = 'checking' | 'live' | 'demo' | 'unavailable'
 type CloudOrganization = { id: string; name: string; role: string }
@@ -50,7 +51,7 @@ type CloudCase = { ticketId: string; conversationId: string; ticketRef: string; 
 type ApiData = Record<string, unknown>
 
 async function assistantApiRequest(path: string, init: RequestInit = {}): Promise<ApiData> {
-  const response = await fetch(path, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: 'same-origin',
     cache: 'no-store',
@@ -119,6 +120,7 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const recognitionRef = useRef<VoiceRecognition | null>(null)
+  const transcriptRef = useRef('')
   const pendingIdempotencyRef = useRef<{ scope: string; key: string } | null>(null)
 
   useEffect(() => {
@@ -164,10 +166,13 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
         setAssistantMode('live')
         if (!list.length) setError('You are signed in, but this account has no organisation yet. Create one in Settings → Integrations before using the live assistant.')
         else setError('')
-      } catch (cause) {
+      } catch {
         if (!active) return
-        setAssistantMode('unavailable')
-        setError(cause instanceof Error ? cause.message : 'The secure cloud session could not be checked. The live assistant is unavailable.')
+        // The public preview remains usable when the optional tenant-auth backend
+        // is not configured. Demo requests still run through server-side Gemini
+        // and the fixed synthetic Hindsight bank.
+        setAssistantMode('demo')
+        setError('Cloud customer records are not connected yet. Using the Gemini + Hindsight synthetic preview.')
       }
     })()
     return () => { active = false }
@@ -380,11 +385,20 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
         responseText = result.answer
         evidence = parseEvidence(result.evidence)
         if (result.memoryStatus === 'queued' && typeof result.interactionId === 'string') persistenceStatus = 'persisted-memory-queued'
-      } else {
+      } else if (attachmentSummary) {
         const reply = await getDemoAssistantReply(content || 'attached file', nextMessages, { customers, records, commitments })
-        responseText = attachmentSummary
-          ? `${reply} The selected file “${attachmentSummary.name}” is displayed as a local preview only. This frontend demo does not upload or read its contents.`
-          : reply
+        responseText = `${reply} The selected file “${attachmentSummary.name}” is displayed as a local preview only. This preview does not upload or read its contents.`
+      } else {
+        const result = await assistantApiRequest('/api/demo/assistant', {
+          method: 'POST',
+          body: JSON.stringify({ question: content }),
+        })
+        if (typeof result.answer !== 'string' || !result.answer.trim()) throw new Error('Gemini returned no answer.')
+        responseText = result.answer
+        evidence = parseEvidence(result.evidence)
+        if (result.memoryStatus === 'unavailable') {
+          responseText += '\n\nHindsight memory is currently unavailable; this answer used only the fixed fictional case record.'
+        }
       }
       const assistantMessage: ChatMessage = { role: 'assistant', content: responseText, time: clockTime(), ...(evidence.length ? { evidence } : {}), ...(persistenceStatus ? { status: persistenceStatus } : {}) }
       setMessages((current) => [...current, assistantMessage].slice(-80))
@@ -473,19 +487,29 @@ export function RecallAssistant({ activePage = 'Command centre' }: { activePage?
       return
     }
     const recognition = new Recognition()
-    recognition.lang = 'en-US'
+    recognition.lang = 'en-IN'
     recognition.continuous = false
     recognition.interimResults = true
     recognition.onresult = (event) => {
-      const text = Array.from({ length: event.results.length }, (_, index) => event.results[index]?.[0]?.transcript ?? '').filter(Boolean).join(' ')
+      const text = Array.from({ length: event.results.length }, (_, index) => event.results[index]?.[0]?.transcript ?? '').filter(Boolean).join(' ').trim()
+      transcriptRef.current = text
       setTranscript(text)
     }
-    recognition.onend = () => setListening(false)
+    recognition.onend = () => {
+      setListening(false)
+      const spokenQuestion = transcriptRef.current.trim()
+      transcriptRef.current = ''
+      if (spokenQuestion) {
+        setTranscript('')
+        void sendMessage(spokenQuestion, null, true)
+      }
+    }
     recognition.onerror = () => {
       setListening(false)
       setError('Microphone access ended. Check the browser permission and try again.')
     }
     recognitionRef.current = recognition
+    transcriptRef.current = ''
     setTranscript('')
     setError('')
     setListening(true)

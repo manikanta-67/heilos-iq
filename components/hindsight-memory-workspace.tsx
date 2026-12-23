@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Activity, AlertCircle, CheckCircle2, Clock3, Database, KeyRound, RefreshCw, Search, ShieldCheck, Sparkles, UploadCloud, XCircle } from 'lucide-react'
+import { Activity, AlertCircle, CheckCircle2, Clock3, Database, RefreshCw, Search, ShieldCheck, Sparkles, UploadCloud, XCircle } from 'lucide-react'
 
 type MemoryType = 'world' | 'experience' | 'observation' | string
 
@@ -20,6 +20,7 @@ type ApiSuccess = {
 }
 type ApiFailure = { ok: false; code?: string; error: string }
 type OperationEntry = { id: string; action: 'status' | 'retain' | 'recall'; outcome: 'success' | 'failed'; at: string; detail: string }
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://heilos-iq-3cdq.onrender.com').replace(/\/+$/, '')
 
 function isApiSuccess(value: unknown): value is ApiSuccess {
   if (!value || typeof value !== 'object' || !('ok' in value) || value.ok !== true) return false
@@ -37,35 +38,27 @@ function readableTime(value: string): string {
 }
 
 export function HindsightMemoryWorkspace() {
-  const [accessToken, setAccessToken] = useState('')
   const [busy, setBusy] = useState<'status' | 'retain' | 'recall' | null>(null)
   const [connection, setConnection] = useState<'not-checked' | 'connected' | 'unavailable'>('not-checked')
   const [bankName, setBankName] = useState('')
-  const [notice, setNotice] = useState('Enter the demo access token configured by the project operator, then test the connection.')
+  const [notice, setNotice] = useState('This workspace uses a fixed fictional scenario. The server keeps the Hindsight API key private.')
   const [memories, setMemories] = useState<RecallMemory[]>([])
   const [operations, setOperations] = useState<OperationEntry[]>([])
   const [lastFailedAction, setLastFailedAction] = useState<'status' | 'retain' | 'recall' | null>(null)
 
-  const canRun = accessToken.trim().length >= 16 && busy === null
+  const canRun = busy === null
   const latestOperation = operations[0] ?? null
   const experienceCount = useMemo(() => memories.filter((item) => item.type === 'experience').length, [memories])
 
   async function run(action: 'status' | 'retain' | 'recall') {
-    if (!canRun && busy === null) {
-      setNotice('Enter the demo access token before requesting a Hindsight operation.')
-      return
-    }
     if (busy !== null) return
     setBusy(action)
     setNotice(action === 'retain' ? 'Sending the fixed synthetic interaction to Hindsight…' : action === 'recall' ? 'Retrieving the earlier interaction from Hindsight…' : 'Checking the configured Hindsight bank…')
     try {
-      const response = await fetch('/api/hindsight-demo', {
+      const response = await fetch(`${API_BASE_URL}/api/hindsight-demo`, {
         method: 'POST',
         cache: 'no-store',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken.trim()}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       })
       const contentType = response.headers.get('content-type') ?? ''
@@ -137,8 +130,7 @@ export function HindsightMemoryWorkspace() {
     </div>
 
     <section className="workspace-card hindsight-access-card">
-      <div className="workspace-section-title"><div><h2>Demo operator access</h2><p>The access token is held only in component memory and is not stored in browser storage.</p></div><StatusLabel /></div>
-      <label className="hindsight-token-field"><span><KeyRound size={14} /> Hindsight demo access token</span><input type="password" autoComplete="off" spellCheck={false} value={accessToken} onChange={(event) => setAccessToken(event.target.value)} placeholder="Paste HINDSIGHT_DEMO_ACCESS_TOKEN" aria-label="Hindsight demo access token" /></label>
+      <div className="workspace-section-title"><div><h2>Secure synthetic demo</h2><p>The Hindsight credential stays on the server. This workspace accepts only the fixed fictional benchmark, not real customer data.</p></div><StatusLabel /></div>
       <div className="hindsight-notice" role="status"><ShieldCheck size={15} /><span>{notice}</span></div>
     </section>
 
@@ -171,5 +163,5 @@ export function HindsightMemoryWorkspace() {
 }
 
 function StatusLabel() {
-  return <span className="workspace-status brass"><i />Operator-only demo</span>
+  return <span className="workspace-status brass"><i />Synthetic-only demo</span>
 }

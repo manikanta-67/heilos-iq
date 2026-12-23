@@ -16,6 +16,7 @@ const checks = [
   ['Accessibility source checks', node, ['scripts/verify-accessibility.cjs']],
   ['CSS syntax', node, ['scripts/verify-css-syntax.cjs']],
   ['CSS custom-property audit', node, ['scripts/verify-css.cjs']],
+  ['Health endpoint contract', node, ['scripts/test-health-route-contract.cjs']],
   ['Business/domain regression', node, ['scripts/test-demo-metrics.cjs']],
   ['Upstream response bounds', node, ['scripts/test-upstream-response-bounds.cjs']],
   ['Gemini provider contract', node, ['scripts/test-gemini-provider.cjs']],

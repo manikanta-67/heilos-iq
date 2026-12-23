@@ -55,7 +55,7 @@ const slaLevelClass: Record<SlaLevel, string> = {
 }
 
 function LiveSlaPanel({ commitments, onNavigate }: { commitments: ReturnType<typeof useDemoData>['commitments']; onNavigate: (module: string) => void }) {
-  const [now, setNow] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   const [filter, setFilter] = useState<SlaFilter>('all')
   useEffect(() => {
     const refresh = () => setNow(Date.now())
