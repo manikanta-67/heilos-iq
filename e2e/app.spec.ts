@@ -126,8 +126,10 @@ test.describe('HEILOS IQ workspace', () => {
     await openModule(page, 'Promise ledger')
     await expect(page.getByRole('heading', { name: 'Commitment ledger', exact: true })).toBeVisible()
     await page.locator('.ledger-actions').getByRole('button', { name: 'Add commitment', exact: true }).click()
-    await page.getByLabel('Commitment description').fill('QA candidate promise approval journey')
-    await page.locator('.workspace-modal').getByLabel('Customer', { exact: true }).selectOption('Marlow & Finch')
+    const createDialog = page.locator('.workspace-modal')
+    await expect(createDialog).toBeVisible()
+    await createDialog.getByLabel('Commitment description').fill('QA candidate promise approval journey')
+    await createDialog.locator('select').first().selectOption('Marlow & Finch')
     await page.getByLabel('Responsible employee').fill('QA Owner')
     const localDue = await page.evaluate(() => {
       const date = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
