@@ -18,7 +18,7 @@ try {
   response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     redirect: 'error',
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(25_000),
     headers: {
       'x-goog-api-key': apiKey,
       'Content-Type': 'application/json',
