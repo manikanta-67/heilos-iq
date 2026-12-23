@@ -38,5 +38,18 @@ The current Neon DDL is an initial application-schema scaffold, not yet a certif
 - Added `neon/migrations/003_tenant_rls_policies.sql` to the migration branch.
 - Neon schema still has extra compatibility columns `timezone` and `slug` on organisations; both have defaults so existing inserts do not need to supply them. This is not a strict column-for-column match.
 
+## Verified Neon preview state (2026-12-23)
+
+A read-only inspection of `preview/neon-auth-migration` confirmed:
+
+- All 15 public tables (12 application tables plus 3 internal tables) have RLS enabled.
+- The 12 application tables have 36 tenant policies in the current preview branch. The internal idempotency, rate-limit and Hindsight outbox tables intentionally have no browser policies or grants.
+- No `anonymous` role has direct SELECT privileges on public tables.
+- The five application RPCs (`recalliq_cloud_readiness`, organisation/customer/ticket creation, and message+outbox recording) are executable by `authenticated`, not `anonymous`.
+- The four private routines (outbox claim/complete/fail and durable rate limiting) are executable only by the database owner. Their function definitions use an empty search path.
+- The database already contains these nine function definitions. Their previously missing repository source is now captured in `neon/migrations/002_tenant_rpcs_and_worker_functions.sql`; `neon/migrations/README.md` documents the order.
+
+This is a verification of the Neon preview branch only. It does not establish that the application uses Neon, that the existing Supabase accounts are migrated, or that customer data has been copied. The current production application still uses Supabase Auth and Supabase data APIs. Do not route production traffic to Neon yet.
+
 ## Remaining cutover
 The application package and API routes still import Supabase packages. The Neon SDK compatibility route is documented, but it has not yet been installed or tested in this repository. Do not remove Supabase dependencies or credentials until all server auth, query, RPC, worker and browser flows are ported and tested. Render blueprint exists but a Render connection and actual deployment are still required.
