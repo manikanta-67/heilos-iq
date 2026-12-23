@@ -80,6 +80,7 @@ export function getCommitmentTiming(
   if (/^(cancelled|canceled)\b/.test(status)) return 'cancelled'
 
   const nowMs = now instanceof Date ? now.getTime() : now
+  if (!Number.isFinite(nowMs)) return 'unscheduled'
   const deadline = getCommitmentDeadlineState(item)
   if (deadline.kind === 'invalid') return 'unscheduled'
   if (deadline.kind === 'missing') {
