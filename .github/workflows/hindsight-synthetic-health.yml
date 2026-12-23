@@ -11,6 +11,7 @@ on:
       - 'lib/server/hindsight.ts'
       - 'lib/server/hindsight-scope.ts'
       - '.github/workflows/hindsight-synthetic-health.yml'
+      - '.github/workflows/quality.yml'
 
 permissions:
   contents: read
