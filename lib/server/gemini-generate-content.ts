@@ -86,7 +86,7 @@ async function createGroundedResponseForModel(context: JsonRecord, apiKey: strin
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: 'user', parts: [{ text: JSON.stringify(context) }] }],
         generationConfig: {
-          maxOutputTokens: 1_200,
+          maxOutputTokens: 800,
           responseMimeType: 'application/json',
           responseJsonSchema,
         },
