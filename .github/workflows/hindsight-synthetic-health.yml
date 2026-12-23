@@ -1,0 +1,58 @@
+name: HEILOS IQ Hindsight synthetic health
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [neon-auth-migration]
+    paths:
+      - 'app/api/hindsight-demo/route.ts'
+      - 'lib/server/hindsight.ts'
+      - 'lib/server/hindsight-scope.ts'
+      - '.github/workflows/hindsight-synthetic-health.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heilos-iq-hindsight-synthetic-health
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify the dedicated synthetic Hindsight bank
+        shell: bash
+        run: |
+          set -euo pipefail
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          http_code="$(curl --silent --show-error --max-time 50 \
+            --output "$response_file" --write-out '%{http_code}' \
+            --request POST \
+            --header 'Origin: https://manikanta-67.github.io' \
+            --header 'Content-Type: application/json' \
+            --data '{"action":"status"}' \
+            'https://heilos-iq-3cdq.onrender.com/api/hindsight-demo')"
+          if [ "$http_code" != '200' ]; then
+            echo "Hindsight synthetic health probe returned HTTP $http_code."
+            node -e '
+              const fs = require("node:fs");
+              try {
+                const body = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+                if (typeof body.code === "string") console.error(`Safe error code: ${body.code}`);
+              } catch {}
+            ' "$response_file"
+            exit 1
+          fi
+          RESPONSE_FILE="$response_file" node -e '
+            const fs = require("node:fs");
+            const body = JSON.parse(fs.readFileSync(process.env.RESPONSE_FILE, "utf8"));
+            if (body.ok !== true || body.status !== "connected" || body.source !== "hindsight") {
+              throw new Error("Hindsight did not confirm the synthetic bank status.");
+            }
+            process.stdout.write("Hindsight synthetic bank status: connected.\n");
+          '
