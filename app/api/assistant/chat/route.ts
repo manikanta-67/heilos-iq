@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
       .select('id,sender_type,body,created_at,is_internal')
       .eq('organisation_id', organizationId).eq('customer_id', customerId).eq('ticket_id', ticketId)
       .eq('conversation_id', conversationId).eq('is_internal', false)
-      .order('created_at', { ascending: false }).limit(20)
+      .order('created_at', { ascending: false }).limit(12)
     const memoryPromise = (async () => {
       const recallMode = getTenantMemoryRecallMode(
         process.env.HINDSIGHT_ENABLE_TENANT_MEMORY,
@@ -95,8 +95,8 @@ export async function POST(request: NextRequest) {
             if (!sourceId || !UUID_PATTERN.test(sourceId) || typeof memory.id !== 'string' || !memory.id.trim()
               || memory.id.length > 160 || typeof memory.text !== 'string' || !memory.text.trim()
               || typeof memory.type !== 'string' || !['world', 'experience', 'observation'].includes(memory.type)) return []
-            return [{ id: memory.id, type: memory.type, text: memory.text.slice(0, 1_500), sourceId }]
-          }).slice(0, 20)
+            return [{ id: memory.id, type: memory.type, text: memory.text.slice(0, 1_000), sourceId }]
+          }).slice(0, 12)
           const memorySourceIds = [...new Set(memoryCandidates.map((item) => item.sourceId))]
           if (memorySourceIds.length) {
             const verification = await supabase.from('messages').select('id,created_at')
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
       recent_messages: recentMessages.map((row) => ({
         source_id: row.id,
         sender_type: row.sender_type,
-        body: row.body.slice(0, 4_000),
+        body: row.body.slice(0, 2_000),
         created_at: row.created_at,
       })),
       verified_hindsight_memories: verifiedMemories.map((memory) => ({
