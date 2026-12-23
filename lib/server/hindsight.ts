@@ -1,4 +1,6 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
+import { createAsyncTtlCache } from '@/lib/server/async-ttl-cache.mjs'
 import { readBoundedResponseText } from '@/lib/server/bounded-response.mjs'
 import {
   HINDSIGHT_DEMO_BANK_NAME,
@@ -17,6 +19,8 @@ import { summariseHindsightDemoRecallPayload } from '@/lib/server/hindsight-reca
 import { hasStrongHindsightOperatorToken } from '@/lib/server/hindsight-config-policy.mjs'
 
 type JsonRecord = Record<string, unknown>
+
+const syntheticBankVerificationCache = createAsyncTtlCache<{ bankId: string; bankName: string }>({ ttlMs: 90_000, maxEntries: 8 })
 
 export function getHindsightConfig() {
   const rawBaseUrl = process.env.HINDSIGHT_BASE_URL ?? 'https://api.hindsight.ai'
@@ -41,7 +45,7 @@ async function hindsightRequest(path: string, method: 'GET' | 'POST' | 'PUT', ap
     method,
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(20_000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       Accept: 'application/json',
@@ -66,34 +70,43 @@ async function hindsightRequest(path: string, method: 'GET' | 'POST' | 'PUT', ap
   return payload as JsonRecord
 }
 
-export async function verifySyntheticDemoBank(config = getHindsightConfig()) {
+export async function verifySyntheticDemoBank(
+  config = getHindsightConfig(),
+  options: { forceRefresh?: boolean } = {},
+) {
   if (!config.configured || !config.apiKey || !config.bankId) throw new Error('HINDSIGHT_NOT_CONFIGURED')
-  const query = new URLSearchParams({ q: config.bankId, limit: '100', offset: '0' })
-  const listBanks = async () => {
-    const payload = await hindsightRequest(`/v1/default/banks?${query.toString()}`, 'GET', config.apiKey!, config.baseUrl)
-    const banks = Array.isArray(payload.banks) ? payload.banks : []
-    return banks.find((bank) => Boolean(bank && typeof bank === 'object' && !Array.isArray(bank)
-      && 'bank_id' in bank && bank.bank_id === config.bankId)) as JsonRecord | undefined
-  }
+  const verificationKey = createHash('sha256')
+    .update([config.baseUrl, config.apiKey, config.bankId, HINDSIGHT_DEMO_BANK_DESCRIPTION_MARKER].join('\\0'))
+    .digest('hex')
 
-  let match = await listBanks()
-  if (!match) {
-    const marker = HINDSIGHT_DEMO_BANK_DESCRIPTION_MARKER
-    const created = await hindsightRequest(`/v1/default/banks/${encodeURIComponent(config.bankId)}`, 'PUT', config.apiKey, config.baseUrl, {
-      name: HINDSIGHT_DEMO_BANK_NAME,
-      reflect_mission: `HEILOS IQ synthetic benchmark memory only. ${marker} Use only the fictional Marlow & Finch support fixture. Never mix real customer records into this bank.`,
-      retain_mission: `Retain only the fixed fictional HEILOS IQ benchmark scenario. ${marker} Do not retain arbitrary user-entered or production customer data.`,
-      retain_extraction_mode: 'concise',
-    })
-    if (created.bank_id !== config.bankId) throw new Error('HINDSIGHT_DEMO_BANK_CREATE_UNCONFIRMED')
-    match = await listBanks()
-  }
+  return syntheticBankVerificationCache.get(verificationKey, async () => {
+    const query = new URLSearchParams({ q: config.bankId!, limit: '100', offset: '0' })
+    const listBanks = async () => {
+      const payload = await hindsightRequest(`/v1/default/banks?${query.toString()}`, 'GET', config.apiKey!, config.baseUrl)
+      const banks = Array.isArray(payload.banks) ? payload.banks : []
+      return banks.find((bank) => Boolean(bank && typeof bank === 'object' && !Array.isArray(bank)
+        && 'bank_id' in bank && bank.bank_id === config.bankId)) as JsonRecord | undefined
+    }
 
-  if (!match || match.name !== HINDSIGHT_DEMO_BANK_NAME
-      || typeof match.mission !== 'string' || !match.mission.includes(HINDSIGHT_DEMO_BANK_DESCRIPTION_MARKER)) {
-    throw new Error('HINDSIGHT_DEMO_BANK_SCOPE_INVALID')
-  }
-  return { bankId: config.bankId, bankName: HINDSIGHT_DEMO_BANK_NAME }
+    let match = await listBanks()
+    if (!match) {
+      const marker = HINDSIGHT_DEMO_BANK_DESCRIPTION_MARKER
+      const created = await hindsightRequest(`/v1/default/banks/${encodeURIComponent(config.bankId!)}`, 'PUT', config.apiKey!, config.baseUrl, {
+        name: HINDSIGHT_DEMO_BANK_NAME,
+        reflect_mission: `HEILOS IQ synthetic benchmark memory only. ${marker} Use only the fictional Marlow & Finch support fixture. Never mix real customer records into this bank.`,
+        retain_mission: `Retain only the fixed fictional HEILOS IQ benchmark scenario. ${marker} Do not retain arbitrary user-entered or production customer data.`,
+        retain_extraction_mode: 'concise',
+      })
+      if (created.bank_id !== config.bankId) throw new Error('HINDSIGHT_DEMO_BANK_CREATE_UNCONFIRMED')
+      match = await listBanks()
+    }
+
+    if (!match || match.name !== HINDSIGHT_DEMO_BANK_NAME
+        || typeof match.mission !== 'string' || !match.mission.includes(HINDSIGHT_DEMO_BANK_DESCRIPTION_MARKER)) {
+      throw new Error('HINDSIGHT_DEMO_BANK_SCOPE_INVALID')
+    }
+    return { bankId: config.bankId!, bankName: HINDSIGHT_DEMO_BANK_NAME }
+  }, options)
 }
 
 export async function retainSyntheticScenario() {
