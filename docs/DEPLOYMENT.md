@@ -28,6 +28,10 @@ corepack pnpm test:e2e
 
 Do not treat static source checks as a substitute for a successful build, the live Gemini smoke test (`pnpm test:gemini:live`), real authenticated database tests, or a live Hindsight retain/recall round-trip. When Hindsight is disabled or unavailable, the assistant uses only the selected case's verified records; it does not fall back to synthetic demo answers.
 
+## Health checks
+
+`GET /api/health` is a liveness probe for the Next.js process only. It intentionally does not call Supabase, Gemini or Hindsight, so a temporary provider outage does not trigger unnecessary Render restarts. It returns no integration configuration or credential metadata. Authenticated cloud/schema readiness is reported separately by `GET /api/cloud/status`.
+
 ## Environment
 
 Fill in `.env.local` from `.env.example`. Do not commit that file. Configure both `SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_URL` and the server/browser public-key aliases as appropriate. `SUPABASE_SECRET_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are server-only; the service-role value is retained only as a transition fallback. `GEMINI_API_KEY` and `GEMINI_MODEL` are server-only. `HINDSIGHT_ENABLE_TENANT_MEMORY` stays false until the Hindsight integration, authorization, consent, and retention controls are verified.
