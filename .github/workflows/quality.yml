@@ -24,18 +24,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install the pinned pnpm release
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+          run_install: false
+
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install the pinned pnpm release
-        uses: pnpm/action-setup@v4
-        with:
-          version: 12.26.0
-          run_install: false
 
       - name: Install dependencies from the committed lockfile
         run: pnpm install --frozen-lockfile
