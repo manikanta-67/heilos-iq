@@ -96,6 +96,7 @@ for (const fragment of ["interval '180 seconds'", 'p_idempotency_key', 'auth.use
   if (!neonRpc.includes(fragment)) errors.push(`Neon RPC migration is missing hardening fragment: ${fragment}`)
 }
 if (!neonRpc.includes('FROM PUBLIC, anonymous, authenticated')) errors.push('Neon private worker routines must not be exposed through the Data API')
+if (!/for\s+update\s+skip\s+locked/i.test(neonRpc)) errors.push('Neon outbox claim must use SKIP LOCKED to avoid concurrent worker collisions')
 const neonStatus = read('NEON-MIGRATION-STATUS.md')
 if (!neonStatus.includes('does not yet power the production application') || !neonStatus.includes('002_tenant_rpcs_and_worker_functions.sql')) {
   errors.push('Neon cutover status must clearly distinguish database readiness from application production cutover')
