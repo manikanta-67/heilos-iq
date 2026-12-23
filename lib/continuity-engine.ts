@@ -163,6 +163,11 @@ export function buildCustomerContinuityBrief(input: {
     })
   }
 
+  // Keep actionable high-severity risks visible in the three-item customer brief.
+  // Stable sorting preserves the original order within each severity level.
+  const severityOrder: Record<ContinuityRisk['severity'], number> = { high: 0, medium: 1, low: 2 }
+  risks.sort((left, right) => severityOrder[left.severity] - severityOrder[right.severity])
+
   const missingInformation: string[] = []
   if (!customer) missingInformation.push('No matching customer profile exists in the current workspace.')
   if (customerCases.length === 0) missingInformation.push('No case records are linked to this customer.')
