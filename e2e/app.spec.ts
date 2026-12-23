@@ -79,9 +79,8 @@ test.describe('HEILOS IQ workspace', () => {
     await page.goto('/')
     await navButton(page, 'Resolution intelligence').click()
     await expect(page.getByRole('heading', { name: 'Resolution proof ladder' })).toBeVisible()
-    const targetRow = page.locator('.evidence-row-extended').filter({
-      has: page.getByRole('button', { name: 'Review evidence and verify' }),
-    }).first()
+    const targetRow = page.locator('.evidence-row-extended').filter({ hasText: 'RI-2017' })
+    await expect(targetRow).toContainText('RI-2017')
     await targetRow.getByRole('button', { name: 'Review evidence and verify' }).click()
     const verificationForm = targetRow.locator('form.verification-form')
     await expect(verificationForm).toBeVisible()
