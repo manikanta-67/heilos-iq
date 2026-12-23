@@ -46,7 +46,6 @@ jobs:
           '
           response_file="$(mktemp)"
           trap 'rm -f "$response_file" "$health_file"' EXIT
-          trap 'rm -f "$response_file"' EXIT
           http_code="$(curl --silent --show-error --max-time 50 \
             --output "$response_file" --write-out '%{http_code}' \
             --request POST \
