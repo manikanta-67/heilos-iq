@@ -31,10 +31,10 @@ The current Neon DDL is an initial application-schema scaffold, not yet a certif
 
 
 ## Follow-up database hardening (2026-12-20)
-- Enabled RLS on all 12 core application tables in Neon.
-- Applied 35 tenant policies across 12 application tables: organisation membership controls reads, owner/admin/agent roles control writes, and owner/admin roles control deletes. Organisation creation and initial-owner membership use explicit creator checks.
-- Granted Data API access only to the 12 core tables for the authenticated role. Internal idempotency, rate-limit and Hindsight outbox tables remain revoked from public, anon and authenticated roles.
-- Verified with information_schema/pg_catalog that all 12 core tables have RLS enabled and expected policy counts; the three internal tables have no RLS policies and no browser grants.
+- Enabled RLS on all 15 public tables in Neon: 12 core application tables plus 3 private internal tables.
+- Applied 35 tenant policies across the 12 application tables: organisation membership controls reads, owner/admin/agent roles control writes, and owner/admin roles control deletes. Internal tables have RLS enabled but intentionally have no browser policies.
+- Granted only the required least-privilege Data API access on the 12 application tables to the authenticated role. Internal idempotency, rate-limit and Hindsight outbox tables have no browser grants.
+- Verified with information_schema/pg_catalog that all 15 public tables have RLS enabled; the 12 application tables have 35 policies, while the three internal tables have no policies or browser grants.
 - Added `neon/migrations/003_tenant_rls_policies.sql` to the migration branch.
 - Neon schema still has extra compatibility columns `timezone` and `slug` on organisations; both have defaults so existing inserts do not need to supply them. This is not a strict column-for-column match.
 
