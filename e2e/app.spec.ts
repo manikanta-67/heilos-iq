@@ -460,6 +460,7 @@ test.describe('HEILOS IQ Workflow Studio', () => {
   test('creates a typed policy and stores it in browser-local policy state', async ({ page }) => {
     await page.goto('/')
     await navButton(page, 'Workflow studio').click()
+    await expect(page.locator('#module-title')).toHaveText('Workflow studio')
     await expect(page.locator('.workflow-studio')).toBeVisible()
     await page.locator('.workflow-intro-actions').getByRole('button', { name: 'Create policy', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Create workflow policy' })).toBeVisible()
@@ -468,7 +469,7 @@ test.describe('HEILOS IQ Workflow Studio', () => {
     await page.getByLabel('When this happens').selectOption('case-evidence-gap')
     await page.getByLabel('Prepare this response').selectOption('request-evidence-review')
     await page.getByLabel('Priority').selectOption('high')
-    await page.getByRole('button', { name: 'Create policy', exact: true }).last().click()
+    await page.locator('.workflow-create-modal').getByRole('button', { name: 'Create policy', exact: true }).click()
     await expect(page.getByRole('button', { name: /QA stale case review/ })).toBeVisible()
     await expect(page.getByText(/Policy created locally/)).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
