@@ -108,7 +108,7 @@ test.describe('HEILOS IQ workspace', () => {
     await navButton(page, 'Promise ledger').click()
     await page.locator('.ledger-actions').getByRole('button', { name: 'Add commitment', exact: true }).click()
     await page.getByLabel('Commitment description').fill('QA candidate promise approval journey')
-    await page.getByLabel('Customer', { exact: true }).selectOption('Marlow & Finch')
+    await page.locator('.workspace-modal').getByLabel('Customer', { exact: true }).selectOption('Marlow & Finch')
     await page.getByLabel('Responsible employee').fill('QA Owner')
     const localDue = await page.evaluate(() => {
       const date = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
@@ -142,6 +142,7 @@ test.describe('HEILOS IQ workspace', () => {
     await page.getByLabel('Review note').fill('The source conversation does not authorise this commitment.')
     await page.getByRole('button', { name: 'Reject suggestion' }).click()
     await page.getByRole('button', { name: 'All commitments', exact: true }).click()
+    await page.getByLabel('Search commitments').fill('Confirm warranty terms')
     const rejectedRow = page.getByRole('row').filter({ hasText: 'Confirm warranty terms' })
     await expect(rejectedRow.getByText('Decision recorded', { exact: true })).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
@@ -176,7 +177,7 @@ test.describe('HEILOS IQ workspace', () => {
     const palette = page.getByRole('dialog', { name: 'HEILOS IQ command palette' })
     await expect(palette).toBeVisible()
     await palette.getByRole('textbox', { name: 'Search HEILOS IQ' }).fill('Marlow & Finch')
-    await palette.getByRole('button', { name: /Marlow & Finch.*Strategic/i }).click()
+    await palette.getByRole('option', { name: /Marlow & Finch.*Strategic/i }).click()
     await expect(page.getByRole('heading', { name: 'Marlow & Finch' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'All customers' })).toBeVisible()
   })
