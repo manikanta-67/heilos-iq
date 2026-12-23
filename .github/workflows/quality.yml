@@ -2,7 +2,7 @@ name: HEILOS IQ quality gate
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, neon-auth-migration]
   pull_request:
   workflow_dispatch:
 
