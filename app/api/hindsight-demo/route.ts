@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   try {
     if (body.action === 'status') {
-      const bank = await verifySyntheticDemoBank(config)
+      const bank = await verifySyntheticDemoBank(config, { forceRefresh: true })
       return respond(request, jsonOk({ action: 'status', status: 'connected', bankName: bank.bankName, checkedAt: new Date().toISOString(), source: 'hindsight' }))
     }
     if (body.action === 'retain') {
