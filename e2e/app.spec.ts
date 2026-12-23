@@ -15,6 +15,13 @@ async function openModule(page: Page, label: string) {
   }
 }
 
+async function openSettingsSection(page: Page, section: string) {
+  await openModule(page, 'Settings')
+  const control = page.locator('.settings-nav').getByRole('button', { name: section, exact: true })
+  await control.click()
+  await expect(page.locator('.settings-content h2')).toHaveText(section)
+}
+
 test.describe('HEILOS IQ workspace', () => {
   test('opens Memory Explorer and does not fabricate Hindsight results when no provider call has run', async ({ page }) => {
     await page.goto('/')
@@ -117,6 +124,7 @@ test.describe('HEILOS IQ workspace', () => {
   test('new promises remain suggestions until a named human reviewer approves them', async ({ page }) => {
     await page.goto('/')
     await openModule(page, 'Promise ledger')
+    await expect(page.getByRole('heading', { name: 'Commitment ledger', exact: true })).toBeVisible()
     await page.locator('.ledger-actions').getByRole('button', { name: 'Add commitment', exact: true }).click()
     await page.getByLabel('Commitment description').fill('QA candidate promise approval journey')
     await page.locator('.workspace-modal').getByLabel('Customer', { exact: true }).selectOption('Marlow & Finch')
@@ -661,9 +669,7 @@ test('Memory Impact Lab reports out-of-scope, malformed and truncated provider r
 test.describe('Authenticated cloud workspace', () => {
   test('shows a secure Supabase sign-in separately from browser-local demo data', async ({ page }) => {
     await page.goto('/')
-    await openModule(page, 'Settings')
-    await page.locator('.settings-nav').getByRole('button', { name: 'Integrations', exact: true }).click()
-    await expect(page.locator('.settings-content h2')).toHaveText('Integrations')
+    await openSettingsSection(page, 'Integrations')
     await expect(page.getByRole('heading', { name: 'Connect your organisation', exact: true })).toBeVisible()
     await expect(page.getByLabel('Work email')).toBeVisible()
     await expect(page.getByLabel('Password')).toBeVisible()
@@ -674,8 +680,7 @@ test.describe('Authenticated cloud workspace', () => {
 
   test('account creation explains email confirmation without exposing session tokens', async ({ page }) => {
     await page.goto('/')
-    await openModule(page, 'Settings')
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     await page.getByRole('button', { name: 'Create account', exact: true }).click()
     await expect(page.getByLabel('Your name')).toBeVisible()
     await expect(page.getByLabel('Password')).toHaveAttribute('minlength', '10')
@@ -692,8 +697,7 @@ test.describe('Authenticated cloud workspace', () => {
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.goto('/')
-    await openModule(page, 'Settings')
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     await expect(page.getByText('Deploy the RecallIQ database foundation')).toBeVisible()
     await expect(page.getByText('Schema setup required')).toBeVisible()
     await expect(page.getByText('RLS not verified')).toBeVisible()
@@ -703,8 +707,7 @@ test.describe('Authenticated cloud workspace', () => {
 
   test('cloud workspace controls require an explicit organisation and customer selection', async ({ page }) => {
     await page.goto('/')
-    await openModule(page, 'Settings')
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     const cloudBoundary = page.locator('.cloud-demo-boundary')
     await expect(cloudBoundary).toBeVisible()
     await expect(cloudBoundary).toContainText('Signing in does not silently relabel local sample records as production data.')
@@ -742,8 +745,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/memory/operations?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, operations: [] }) }))
 
     await page.goto('/')
-    await openModule(page, 'Settings')
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     const createButton = page.getByRole('button', { name: 'Create organisation' })
     await page.getByLabel('Organisation name').fill('HEILOS Support')
     await expect(createButton).toBeEnabled()
@@ -793,8 +795,7 @@ test.describe('Authenticated cloud workspace', () => {
     })
 
     await page.goto('/')
-    await openModule(page, 'Settings')
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openSettingsSection(page, 'Integrations')
     await expect(page.locator('.cloud-customer-list').getByText('Customer A', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Recall memories' }).click()
     await recallStarted
