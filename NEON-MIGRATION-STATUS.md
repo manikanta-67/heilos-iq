@@ -32,7 +32,7 @@ The current Neon DDL is an initial application-schema scaffold, not yet a certif
 
 ## Follow-up database hardening (2026-12-20)
 - Enabled RLS on all 12 core application tables in Neon.
-- Applied 39 tenant policies: organisation membership controls reads, owner/admin/agent roles control writes, and owner/admin roles control deletes. Organisation creation and initial-owner membership use explicit creator checks.
+- Applied 35 tenant policies across 12 application tables: organisation membership controls reads, owner/admin/agent roles control writes, and owner/admin roles control deletes. Organisation creation and initial-owner membership use explicit creator checks.
 - Granted Data API access only to the 12 core tables for the authenticated role. Internal idempotency, rate-limit and Hindsight outbox tables remain revoked from public, anon and authenticated roles.
 - Verified with information_schema/pg_catalog that all 12 core tables have RLS enabled and expected policy counts; the three internal tables have no RLS policies and no browser grants.
 - Added `neon/migrations/003_tenant_rls_policies.sql` to the migration branch.
@@ -43,11 +43,13 @@ The current Neon DDL is an initial application-schema scaffold, not yet a certif
 A read-only inspection of `preview/neon-auth-migration` confirmed:
 
 - All 15 public tables (12 application tables plus 3 internal tables) have RLS enabled.
-- The 12 application tables have 36 tenant policies in the current preview branch. The internal idempotency, rate-limit and Hindsight outbox tables intentionally have no browser policies or grants.
+- The 12 application tables have 35 tenant policies in the current preview branch. The internal idempotency, rate-limit and Hindsight outbox tables intentionally have no browser policies or grants.
 - No `anonymous` role has direct SELECT privileges on public tables.
 - The five application RPCs (`recalliq_cloud_readiness`, organisation/customer/ticket creation, and message+outbox recording) are executable by `authenticated`, not `anonymous`.
 - The four private routines (outbox claim/complete/fail and durable rate limiting) are executable only by the database owner. Their function definitions use an empty search path.
 - The database already contains these nine function definitions. Their previously missing repository source is now captured in `neon/migrations/002_tenant_rpcs_and_worker_functions.sql`; `neon/migrations/README.md` documents the order.
+
+This verified preview database state does not yet power the production application; the Next.js production application continues using Supabase Auth and Supabase data APIs until a separately tested cutover.
 
 This is a verification of the Neon preview branch only. It does not establish that the application uses Neon, that the existing Supabase accounts are migrated, or that customer data has been copied. The current production application still uses Supabase Auth and Supabase data APIs. Do not route production traffic to Neon yet.
 
