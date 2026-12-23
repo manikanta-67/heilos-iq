@@ -2,7 +2,7 @@ name: HEILOS IQ Hindsight synthetic health
 
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
   push:
     branches: [neon-auth-migration]
