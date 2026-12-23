@@ -4,15 +4,25 @@ function navButton(page: Page, label: string) {
   return page.locator('#primary-navigation > button.nav-item').filter({ hasText: label }).first()
 }
 
+async function waitForWorkspaceReady(page: Page) {
+  // The server-rendered shell is visible before React has attached every click
+  // handler. Wait until the demo provider has finished its client hydration.
+  await expect(page.locator('.storage-note-copy small'))
+    .toContainText(/Changes saved in this browser|Storage limit reached|Session only/)
+}
+
 async function openModule(page: Page, label: string) {
+  await waitForWorkspaceReady(page)
   const control = navButton(page, label)
+  await expect(control).toBeVisible()
   await control.click()
-  await expect(control).toHaveAttribute('aria-current', 'page')
+
   if (label === 'Command centre') {
     await expect(page.getByRole('heading', { name: /^Welcome back,/ })).toBeVisible()
   } else {
     await expect(page.locator('#module-title')).toHaveText(label)
   }
+  await expect(control).toHaveAttribute('aria-current', 'page')
 }
 
 async function openSettingsSection(page: Page, section: string) {
@@ -145,7 +155,9 @@ test.describe('HEILOS IQ workspace', () => {
     await page.getByLabel('Review note').fill('Owner and due date checked against the customer request.')
     await page.getByRole('button', { name: 'Approve promise' }).click()
     await page.getByRole('button', { name: 'All commitments', exact: true }).click()
-    await expect(page.getByRole('row').filter({ hasText: 'QA candidate promise approval journey' }).getByText('Open', { exact: true })).toBeVisible()
+    await page.getByLabel('Search commitments').fill('QA candidate promise approval journey')
+    const approvedRow = page.getByRole('row').filter({ hasText: 'QA candidate promise approval journey' })
+    await expect(approvedRow.getByText('Open', { exact: true })).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
       const snapshot = JSON.parse(localStorage.getItem('heilos-iq-demo-data-v3') ?? '{}') as { commitments?: Array<{ promise: string; status: string; approvalStatus?: string; approvalActor?: string; approvalAt?: string }> }
       const item = snapshot.commitments?.find((entry) => entry.promise === 'QA candidate promise approval journey')
@@ -811,6 +823,7 @@ test.describe('Authenticated cloud workspace', () => {
 
   test('command palette supports keyboard selection, announces its instructions and restores trigger focus', async ({ page }) => {
     await page.goto('/')
+    await waitForWorkspaceReady(page)
     const trigger = page.getByRole('button', { name: 'Open command palette to search modules and records' })
     await trigger.click()
 
