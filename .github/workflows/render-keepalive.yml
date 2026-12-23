@@ -1,0 +1,47 @@
+name: Keep HEILOS IQ warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heilos-iq-render-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check the public health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://heilos-iq-3cdq.onrender.com/api/health"
+
+          for attempt in 1 2 3; do
+            if response="$(curl --silent --show-error --fail --connect-timeout 10 --max-time 60 "$url")" &&
+              RESPONSE="$response" node -e '
+                try {
+                  const health = JSON.parse(process.env.RESPONSE || "{}");
+                  if (health.ok !== true || health.service !== "heilos-iq") process.exit(1);
+                } catch {
+                  process.exit(1);
+                }
+              '; then
+              echo "HEILOS IQ health check passed."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 3 ]; then
+              echo "Health endpoint not ready; retrying."
+              sleep 5
+            fi
+          done
+
+          echo "HEILOS IQ health check failed after three attempts."
+          exit 1
