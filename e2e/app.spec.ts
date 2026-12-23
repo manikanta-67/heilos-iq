@@ -843,8 +843,25 @@ test.describe('Authenticated cloud workspace', () => {
     await page.goto('/')
     await expect(page.getByRole('main')).toHaveCount(1)
 
+    const overflowDiagnostics = async () => page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('body *'))
+      .map((element) => {
+        const rect = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
+        return {
+          tag: element.tagName.toLowerCase(),
+          id: element.id,
+          className: typeof element.className === 'string' ? element.className : '',
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          position: style.position,
+          overflowX: style.overflowX,
+        }
+      })
+      .filter((item) => item.right > window.innerWidth + 1 && item.width > 0)
+      .slice(0, 12))
     const hasHorizontalOverflow = async () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
-    expect(await hasHorizontalOverflow()).toBe(false)
+    expect(await hasHorizontalOverflow(), JSON.stringify(await overflowDiagnostics())).toBe(false)
 
     const menu = page.getByRole('button', { name: 'Open navigation' })
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeHidden()
@@ -856,7 +873,7 @@ test.describe('Authenticated cloud workspace', () => {
     await expect(page.locator('#module-title')).toHaveText('Analytics')
     await expect(menu).toHaveAttribute('aria-expanded', 'false')
     await expect(menu).toBeFocused()
-    expect(await hasHorizontalOverflow()).toBe(false)
+    expect(await hasHorizontalOverflow(), JSON.stringify(await overflowDiagnostics())).toBe(false)
   })
 
   test('skip link moves keyboard focus to the main content landmark', async ({ page }) => {
