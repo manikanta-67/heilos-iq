@@ -17,15 +17,15 @@
     "test:metrics": "node scripts/test-demo-metrics.cjs",
     "test:response-bounds": "node scripts/test-upstream-response-bounds.cjs",
     "test:e2e": "playwright test",
-    "check:frontend": "pnpm verify:config && pnpm verify:backend && pnpm verify:firewall && pnpm verify:source && pnpm verify:interactions && pnpm verify:assets && pnpm verify:accessibility && pnpm verify:css && pnpm test:health-contract && pnpm test:metrics && pnpm test:response-bounds && pnpm test:security-policies && pnpm test:api-validation && pnpm test:idempotency-worker-policy && pnpm test:hindsight-content && pnpm test:hindsight-recall-results && pnpm test:hindsight-recall-policy && pnpm test:hindsight-scheduler && pnpm typecheck:domain && pnpm typecheck && pnpm build && pnpm test:e2e",
+    "check:frontend": "pnpm verify:config && pnpm verify:backend && pnpm verify:firewall && pnpm verify:source && pnpm verify:interactions && pnpm verify:assets && pnpm verify:accessibility && pnpm verify:css && pnpm test:health-contract && pnpm test:metrics && pnpm test:response-bounds && pnpm test:security-policies && pnpm test:api-validation && pnpm test:idempotency-worker-policy && pnpm test:async-ttl-cache && pnpm test:hindsight-content && pnpm test:hindsight-recall-results && pnpm test:hindsight-recall-policy && pnpm test:hindsight-scheduler && pnpm typecheck:domain && pnpm typecheck && pnpm build && pnpm test:e2e",
     "verify:config": "node scripts/verify-config.cjs",
     "verify:interactions": "node scripts/verify-interactions.cjs",
     "verify:assets": "node scripts/verify-assets.cjs",
     "verify:accessibility": "node scripts/verify-accessibility.cjs",
     "verify:backend": "node scripts/verify-backend-contract.cjs",
-    "check:release": "pnpm verify:config && pnpm verify:backend && pnpm verify:firewall && pnpm verify:source && pnpm verify:interactions && pnpm verify:assets && pnpm verify:accessibility && pnpm verify:css && pnpm test:health-contract && pnpm test:metrics && pnpm test:response-bounds && pnpm test:security-policies && pnpm test:api-validation && pnpm test:idempotency-worker-policy && pnpm test:hindsight-content && pnpm test:hindsight-recall-results && pnpm test:hindsight-recall-policy && pnpm test:hindsight-scheduler && pnpm typecheck:domain && pnpm typecheck && pnpm build && pnpm test:e2e",
+    "check:release": "pnpm verify:config && pnpm verify:backend && pnpm verify:firewall && pnpm verify:source && pnpm verify:interactions && pnpm verify:assets && pnpm verify:accessibility && pnpm verify:css && pnpm test:health-contract && pnpm test:metrics && pnpm test:response-bounds && pnpm test:security-policies && pnpm test:api-validation && pnpm test:idempotency-worker-policy && pnpm test:async-ttl-cache && pnpm test:hindsight-content && pnpm test:hindsight-recall-results && pnpm test:hindsight-recall-policy && pnpm test:hindsight-scheduler && pnpm typecheck:domain && pnpm typecheck && pnpm build && pnpm test:e2e",
     "verify:firewall": "node scripts/verify-firewall.cjs",
-    "verify:security": "pnpm verify:firewall && pnpm verify:backend && pnpm verify:source && pnpm verify:interactions && pnpm verify:accessibility && pnpm test:metrics && pnpm test:response-bounds && pnpm test:security-policies && pnpm test:api-validation && pnpm test:idempotency-worker-policy && pnpm test:hindsight-content && pnpm test:hindsight-recall-results && pnpm test:hindsight-recall-policy && pnpm test:hindsight-scheduler",
+    "verify:security": "pnpm verify:firewall && pnpm verify:backend && pnpm verify:source && pnpm verify:interactions && pnpm verify:accessibility && pnpm test:metrics && pnpm test:response-bounds && pnpm test:security-policies && pnpm test:api-validation && pnpm test:idempotency-worker-policy && pnpm test:async-ttl-cache && pnpm test:hindsight-content && pnpm test:hindsight-recall-results && pnpm test:hindsight-recall-policy && pnpm test:hindsight-scheduler",
     "test:security-policies": "node scripts/test-security-policies.cjs",
     "test:api-validation": "node scripts/test-api-validation.cjs",
     "test:idempotency-worker-policy": "node scripts/test-idempotency-worker-policy.cjs",
@@ -36,7 +36,8 @@
     "test:gemini:live": "node --env-file=.env.local scripts/test-gemini-live.mjs",
     "test:gemini-provider": "node scripts/test-gemini-provider.cjs",
     "test:hindsight-scheduler": "node scripts/test-hindsight-scheduler.cjs",
-    "test:health-contract": "node scripts/test-health-route-contract.cjs"
+    "test:health-contract": "node scripts/test-health-route-contract.cjs",
+    "test:async-ttl-cache": "node scripts/test-async-ttl-cache.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
