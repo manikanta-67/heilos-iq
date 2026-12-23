@@ -20,6 +20,7 @@ const required = [
   'lib/security-policy.mjs', 'lib/server/hindsight-url-policy.mjs', 'lib/server/hindsight-url-policy.d.mts', 'lib/server/client-ip-policy.mjs', 'lib/server/client-ip-policy.d.mts', 'scripts/test-security-policies.cjs', 'e2e/app.spec.ts', 'scripts/test-health-route-contract.cjs', 'scripts/verify-interactions.cjs', 'scripts/verify-assets.cjs', 'scripts/verify-accessibility.cjs',
   'docs/FRONTEND-API-CONTRACT.md', 'docs/FRONTEND-ARCHITECTURE.md', 'docs/FRONTEND-JUDGE-READINESS.md',
   'docs/BACKEND-ARCHITECTURE.md', 'docs/HINDSIGHT-INTEGRATION.md', 'docs/DEPLOYMENT.md',
+  'neon/migrations/001_heilos_iq_core_schema.sql', 'neon/migrations/002_tenant_rpcs_and_worker_functions.sql', 'neon/migrations/003_tenant_rls_policies.sql', 'neon/migrations/README.md', 'NEON-MIGRATION-STATUS.md',
   'supabase/reference-only/empty-project-template/20261219223000_recalliq_cloud_core.sql', 'lib/server/hindsight-tenant.ts',
   'app/api/cloud/status/route.ts', 'app/api/continuity/recall/route.ts', 'app/api/internal/hindsight-worker/route.ts',
   '.env.example', 'scripts/verify-backend-contract.cjs',
