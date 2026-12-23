@@ -10,7 +10,10 @@ database cutover. They are **not** an instruction to switch production traffic.
    RPCs, private Hindsight outbox worker routines, durable rate limiting, and
    explicit execute grants.
 3. `003_tenant_rls_policies.sql` — Neon Auth-backed row-level security and
-   authenticated-role table grants.
+   least-privilege authenticated-role table grants.
+4. `004_least_privilege_preview_repair.sql` — idempotently removes inherited
+   broad grants and the direct-organisation-insert policy from an already
+   provisioned preview branch. It is safe to re-run and does not modify rows.
 
 Run migrations with the database owner on a disposable Neon branch cloned from
 the intended baseline. Do not apply them to production until the source schema,
