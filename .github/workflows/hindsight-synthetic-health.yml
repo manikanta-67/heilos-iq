@@ -29,7 +29,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          health_file="$(mktemp)"
+          trap 'rm -f "$health_file"' EXIT
+          health_code="$(curl --silent --show-error --max-time 50 --output "$health_file" --write-out '%{http_code}' 'https://heilos-iq-3cdq.onrender.com/api/health')"
+          if [ "$health_code" != '200' ]; then
+            echo "Application health probe returned HTTP $health_code."
+            exit 1
+          fi
+          HEALTH_FILE="$health_file" node -e '
+            const fs = require("node:fs");
+            const body = JSON.parse(fs.readFileSync(process.env.HEALTH_FILE, "utf8"));
+            if (body.ok !== true || body.status !== "ok" || body.service !== "heilos-iq" || typeof body.timestamp !== "string") {
+              throw new Error("Application liveness response did not match its contract.");
+            }
+            process.stdout.write("Application liveness: healthy.\n");
+          '
           response_file="$(mktemp)"
+          trap 'rm -f "$response_file" "$health_file"' EXIT
           trap 'rm -f "$response_file"' EXIT
           http_code="$(curl --silent --show-error --max-time 50 \
             --output "$response_file" --write-out '%{http_code}' \
