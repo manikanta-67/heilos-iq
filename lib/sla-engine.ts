@@ -76,8 +76,36 @@ export function assessCommitmentSla(
   policy: SlaPolicy = DEFAULT_SLA_POLICY,
 ): SlaAssessment {
   const nowMs = now instanceof Date ? now.getTime() : now
-  const timing = getCommitmentTiming(item, nowMs)
   const dueAt = getCommitmentDueTimestamp(item)
+  const id = `${item.customer.trim().toLocaleLowerCase()}::${item.promise.trim().toLocaleLowerCase()}`
+
+  // A real deadline must never be evaluated against an unavailable clock.
+  if (!Number.isFinite(nowMs)) {
+    const approvalState = getCommitmentTiming(item, nowMs)
+    if (approvalState === 'completed' || approvalState === 'cancelled') {
+      return {
+        id, commitment: item.promise, customer: item.customer, owner: item.owner,
+        dueAt, remainingMs: null, overdueMs: 0, level: 'closed',
+        escalation: 'none', label: 'Closed', action: 'No action required',
+      }
+    }
+    if (approvalState === 'awaiting-approval') {
+      return {
+        id, commitment: item.promise, customer: item.customer, owner: item.owner,
+        dueAt, remainingMs: null, overdueMs: 0, level: 'pending-approval',
+        escalation: 'none', label: 'Awaiting human approval',
+        action: 'Human approval is required before the commitment becomes active or its SLA clock starts.',
+      }
+    }
+    return {
+      id, commitment: item.promise, customer: item.customer, owner: item.owner,
+      dueAt, remainingMs: null, overdueMs: 0, level: 'untracked',
+      escalation: 'none', label: dueAt === null ? 'No deadline' : 'Time unavailable',
+      action: 'Refresh the local clock before evaluating this deadline',
+    }
+  }
+
+  const timing = getCommitmentTiming(item, nowMs)
   const remainingMs = dueAt === null ? null : dueAt - nowMs
   const overdueMs = remainingMs !== null && remainingMs < 0 ? Math.abs(remainingMs) : 0
 
@@ -125,7 +153,7 @@ export function assessCommitmentSla(
   }
 
   return {
-    id: `${item.customer.trim().toLocaleLowerCase()}::${item.promise.trim().toLocaleLowerCase()}`,
+    id,
     commitment: item.promise,
     customer: item.customer,
     owner: item.owner,
