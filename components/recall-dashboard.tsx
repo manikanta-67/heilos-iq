@@ -230,7 +230,7 @@ export function RecallDashboard() {
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <a className="skip-link" href="#main-content" tabIndex={0}>Skip to main content</a>
       <aside ref={sidebarRef} className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`} aria-label="Workspace sidebar" role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen ? true : undefined}>
         <div className="brand-row">
           <div className="brand-logo-frame">
