@@ -4,11 +4,22 @@ function navButton(page: Page, label: string) {
   return page.locator('#primary-navigation > button.nav-item').filter({ hasText: label }).first()
 }
 
+async function openModule(page: Page, label: string) {
+  const control = navButton(page, label)
+  await control.click()
+  await expect(control).toHaveAttribute('aria-current', 'page')
+  if (label === 'Command centre') {
+    await expect(page.getByRole('heading', { name: /^Welcome back,/ })).toBeVisible()
+  } else {
+    await expect(page.locator('#module-title')).toHaveText(label)
+  }
+}
+
 test.describe('HEILOS IQ workspace', () => {
   test('opens Memory Explorer and does not fabricate Hindsight results when no provider call has run', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Memory explorer').click()
-    await expect(page.getByRole('heading', { name: 'Memory explorer', exact: true })).toBeVisible()
+    await openModule(page, 'Memory explorer')
+    await expect(page.locator('#module-title')).toHaveText('Memory explorer')
     await expect(page.getByRole('heading', { name: 'Hindsight connection', exact: true })).toBeVisible()
     await expect(page.getByText('No provider calls in this session')).toBeVisible()
     await expect(page.getByText(/not a production tenant-authentication system/i)).toBeVisible()
@@ -17,7 +28,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('continuity graph renders only real linked entities and filters their relationships', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Continuity graph').click()
+    await openModule(page, 'Continuity graph')
     await expect(page.getByRole('heading', { name: 'Customer continuity graph', exact: true })).toBeVisible()
     await expect(page.locator('.graph-node-customer')).toHaveCount(4)
     await expect(page.locator('.graph-node-case')).toHaveCount(7)
@@ -60,7 +71,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('records a failed troubleshooting attempt and surfaces its history and risk', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Support inbox').click()
+    await openModule(page, 'Support inbox')
     await page.locator('.inbox-item').filter({ hasText: 'RI-2048' }).click()
     await expect(page.getByText('PREVIOUS TROUBLESHOOTING ATTEMPTS')).toBeVisible()
     await page.getByLabel('Recorded by (demo attribution)').fill('QA Operator')
@@ -78,7 +89,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('requires evidence and human attribution before verifying an outcome', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Resolution intelligence').click()
+    await openModule(page, 'Resolution intelligence')
     await expect(page.getByRole('heading', { name: 'Resolution proof ladder' })).toBeVisible()
     const targetRow = page.locator('.evidence-row-extended').filter({ hasText: 'RI-2017' })
     await expect(targetRow).toContainText('RI-2017')
@@ -105,7 +116,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('new promises remain suggestions until a named human reviewer approves them', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Promise ledger').click()
+    await openModule(page, 'Promise ledger')
     await page.locator('.ledger-actions').getByRole('button', { name: 'Add commitment', exact: true }).click()
     await page.getByLabel('Commitment description').fill('QA candidate promise approval journey')
     await page.locator('.workspace-modal').getByLabel('Customer', { exact: true }).selectOption('Marlow & Finch')
@@ -134,7 +145,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('rejecting a candidate promise requires a reason and records the human decision', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Promise ledger').click()
+    await openModule(page, 'Promise ledger')
     await page.getByRole('button', { name: 'Awaiting approval', exact: true }).click()
     const row = page.getByRole('row').filter({ hasText: 'Confirm warranty terms' })
     await row.getByRole('button', { name: 'Review', exact: true }).click()
@@ -184,7 +195,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('renaming a customer updates linked cases and commitments atomically', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Customers').click()
+    await openModule(page, 'Customers')
     await page.getByRole('button', { name: /Marlow & Finch/ }).click()
     await expect(page.getByRole('heading', { name: 'Marlow & Finch', exact: true })).toBeVisible()
     await expect(page.getByText('3 linked records')).toBeVisible()
@@ -207,7 +218,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('closing and reopening a case does not invent or retain outcome proof', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Support inbox').click()
+    await openModule(page, 'Support inbox')
     await expect(page.getByText('RI-2048 · LOCAL DEMO THREAD')).toBeVisible()
     await page.getByRole('button', { name: 'Close case' }).click()
     await expect(page.getByRole('button', { name: 'Reopen case' })).toBeVisible()
@@ -224,7 +235,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('new customer activity appears in the local audit workspace', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Customers').click()
+    await openModule(page, 'Customers')
     await page.getByRole('button', { name: 'Add customer', exact: true }).last().click()
     await expect(page.getByRole('heading', { name: 'Create customer profile' })).toBeVisible()
     await page.getByLabel('Customer or organization name').fill('Cedar & Stone QA')
@@ -232,11 +243,11 @@ test.describe('HEILOS IQ workspace', () => {
     await page.getByLabel('Contact email').fill('qa@cedarstone.example')
     await page.getByRole('button', { name: 'Create customer', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Cedar & Stone QA' })).toBeVisible()
-    await navButton(page, 'Support inbox').click()
+    await openModule(page, 'Support inbox')
     await page.getByLabel(/Add a local reply for/).fill('QA confirms the next update will be shared after evidence review.')
     await page.getByRole('button', { name: 'Add demo reply', exact: true }).click()
     await expect(page.getByText(/QA confirms the next update/)).toBeVisible()
-    await navButton(page, 'Security & audit').click()
+    await openModule(page, 'Security & audit')
     await expect(page.getByText('Customer created', { exact: true })).toBeVisible()
     await expect(page.getByText('Local reply added', { exact: true })).toBeVisible()
     await expect(page.getByText('Cedar & Stone QA', { exact: true }).first()).toBeVisible()
@@ -246,13 +257,13 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('persists local inbox replies across a reload without implying delivery', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Support inbox').click()
+    await openModule(page, 'Support inbox')
     await page.getByLabel(/Add a local reply for/).fill('A local follow-up survives a page refresh.')
     await page.getByRole('button', { name: 'Add demo reply', exact: true }).click()
     await expect(page.getByText('A local follow-up survives a page refresh.')).toBeVisible()
     await expect(page.getByText(/stored in this browser only/i)).toBeVisible()
     await page.reload()
-    await navButton(page, 'Support inbox').click()
+    await openModule(page, 'Support inbox')
     await expect(page.getByText('A local follow-up survives a page refresh.')).toBeVisible()
   })
 
@@ -300,7 +311,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('imports a validated HEILOS IQ JSON snapshot and rejects orphan references', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Settings').click()
+    await openModule(page, 'Settings')
     await page.getByRole('button', { name: 'Data management', exact: true }).click()
     await expect.poll(async () => page.evaluate(() => {
       const current = JSON.parse(localStorage.getItem('heilos-iq-demo-data-v3') ?? '{}')
@@ -332,7 +343,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('Contradiction Watch requires a reason and source before closing a conflict', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Contradiction watch').click()
+    await openModule(page, 'Contradiction watch')
     await expect(page.getByText('Conflict review queue')).toBeVisible()
     await page.getByLabel('Review outcome').selectOption('superseded')
     await page.getByLabel('Supporting source').selectOption('Policy record · revision 4.2')
@@ -350,7 +361,7 @@ test.describe('HEILOS IQ workspace', () => {
 
   test('a confirmed contradiction remains open for escalation', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Contradiction watch').click()
+    await openModule(page, 'Contradiction watch')
     await page.getByLabel('Review outcome').selectOption('confirmed-conflict')
     await page.getByLabel('Human reviewer').fill('QA Reviewer')
     await page.getByLabel('Review rationale').fill('Both records apply to the same warranty scope and their terms cannot both be true.')
@@ -389,7 +400,7 @@ test.describe('HEILOS IQ workspace', () => {
 
     await trigger.click()
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
-    await navButton(page, 'Analytics').click()
+    await openModule(page, 'Analytics')
     await expect(page.getByRole('heading', { name: 'Analytics', exact: true })).toBeVisible()
   })
 
@@ -444,7 +455,7 @@ test.describe('HEILOS IQ workspace', () => {
 test.describe('HEILOS IQ Workflow Studio', () => {
   test('opens the policy workspace, pauses a rule and refreshes dry-run matches', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Workflow studio').click()
+    await openModule(page, 'Workflow studio')
     await expect(page.getByRole('heading', { name: 'Workflow studio', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Policy library' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Simulation results' })).toBeVisible()
@@ -460,7 +471,7 @@ test.describe('HEILOS IQ Workflow Studio', () => {
 
   test('creates a typed policy and stores it in browser-local policy state', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Workflow studio').click()
+    await openModule(page, 'Workflow studio')
     await expect(page.locator('#module-title')).toHaveText('Workflow studio')
     await expect(page.locator('.workflow-studio')).toBeVisible()
     await page.locator('.workflow-intro-actions').getByRole('button', { name: 'Create policy', exact: true }).click()
@@ -478,20 +489,21 @@ test.describe('HEILOS IQ Workflow Studio', () => {
       return rules.some((rule) => rule.name === 'QA stale case review')
     })).toBe(true)
     await page.reload()
-    await navButton(page, 'Workflow studio').click()
+    await openModule(page, 'Workflow studio')
     await expect(page.getByRole('button', { name: /QA stale case review/ })).toBeVisible()
   })
 })
 
 test('Workflow Studio imports only validated local policy definitions', async ({ page }) => {
   await page.goto('/')
-  await navButton(page, 'Workflow studio').click()
+  await openModule(page, 'Workflow studio')
   const importedRule = {
     id: 'qa-imported-policy', name: 'QA imported policy', description: 'Imported through the local policy file workflow.',
     trigger: 'case-evidence-gap', action: 'request-evidence-review', priority: 'medium', enabled: true,
     windowHours: 24, createdAt: '2026-12-19T00:00:00.000Z', updatedAt: '2026-12-19T00:00:00.000Z',
   }
-  const input = page.getByLabel('Import HEILOS IQ workflow policies')
+  await expect(page.locator('.workflow-studio')).toBeVisible()
+  const input = page.locator('input[aria-label="Import HEILOS IQ workflow policies"]')
   await input.setInputFiles({ name: 'workflow-policies.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([importedRule])) })
   await expect(page.getByText(/Imported 1 validated policies into this browser/)).toBeVisible()
   await expect(page.getByRole('button', { name: /QA imported policy/ })).toBeVisible()
@@ -504,7 +516,7 @@ test('Workflow Studio imports only validated local policy definitions', async ({
 
 test('Support Inbox continuity brief opens its source records and discloses missing context', async ({ page }) => {
   await page.goto('/')
-  await navButton(page, 'Support inbox').click()
+  await openModule(page, 'Support inbox')
   await expect(page.getByRole('heading', { name: 'Evidence-backed continuity brief' })).toBeVisible()
   await expect(page.getByText('CURRENT ISSUE', { exact: true })).toBeVisible()
   await expect(page.getByText('OUTSTANDING COMMITMENTS', { exact: true })).toBeVisible()
@@ -544,7 +556,7 @@ test('Memory Impact Lab runs the three-arm UI flow against a clearly mocked Hind
     })
   })
   await page.goto('/')
-  await navButton(page, 'Memory impact lab').click()
+  await openModule(page, 'Memory impact lab')
   await page.getByLabel('Hindsight demo access token for Memory Impact Lab').fill('mock-demo-operator-token')
   await page.getByRole('button', { name: 'Test connection' }).click()
   await expect(page.getByText(/Connected · Mocked synthetic bank/)).toBeVisible()
@@ -587,7 +599,7 @@ test('Memory Impact Lab suppresses provider memory text without validated synthe
     })
   })
   await page.goto('/')
-  await navButton(page, 'Memory impact lab').click()
+  await openModule(page, 'Memory impact lab')
   await page.getByLabel('Hindsight demo access token for Memory Impact Lab').fill('mock-demo-operator-token')
   await page.getByRole('button', { name: 'Test connection' }).click()
   await page.getByRole('button', { name: 'Retain fixed scenario' }).click()
@@ -630,7 +642,7 @@ test('Memory Impact Lab reports out-of-scope, malformed and truncated provider r
     })
   })
   await page.goto('/')
-  await navButton(page, 'Memory impact lab').click()
+  await openModule(page, 'Memory impact lab')
   await page.getByLabel('Hindsight demo access token for Memory Impact Lab').fill('mock-demo-operator-token')
   await page.getByRole('button', { name: 'Test connection' }).click()
   await page.getByRole('button', { name: 'Retain fixed scenario' }).click()
@@ -649,8 +661,9 @@ test('Memory Impact Lab reports out-of-scope, malformed and truncated provider r
 test.describe('Authenticated cloud workspace', () => {
   test('shows a secure Supabase sign-in separately from browser-local demo data', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Settings').click()
-    await page.getByRole('button', { name: 'Integrations', exact: true }).click()
+    await openModule(page, 'Settings')
+    await page.locator('.settings-nav').getByRole('button', { name: 'Integrations', exact: true }).click()
+    await expect(page.locator('.settings-content h2')).toHaveText('Integrations')
     await expect(page.getByRole('heading', { name: 'Connect your organisation', exact: true })).toBeVisible()
     await expect(page.getByLabel('Work email')).toBeVisible()
     await expect(page.getByLabel('Password')).toBeVisible()
@@ -661,7 +674,7 @@ test.describe('Authenticated cloud workspace', () => {
 
   test('account creation explains email confirmation without exposing session tokens', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Settings').click()
+    await openModule(page, 'Settings')
     await page.getByRole('button', { name: 'Integrations', exact: true }).click()
     await page.getByRole('button', { name: 'Create account', exact: true }).click()
     await expect(page.getByLabel('Your name')).toBeVisible()
@@ -679,7 +692,7 @@ test.describe('Authenticated cloud workspace', () => {
       workerScheduling: 'not_verifiable_from_application_environment',
     }) }))
     await page.goto('/')
-    await navButton(page, 'Settings').click()
+    await openModule(page, 'Settings')
     await page.getByRole('button', { name: 'Integrations', exact: true }).click()
     await expect(page.getByText('Deploy the RecallIQ database foundation')).toBeVisible()
     await expect(page.getByText('Schema setup required')).toBeVisible()
@@ -690,7 +703,7 @@ test.describe('Authenticated cloud workspace', () => {
 
   test('cloud workspace controls require an explicit organisation and customer selection', async ({ page }) => {
     await page.goto('/')
-    await navButton(page, 'Settings').click()
+    await openModule(page, 'Settings')
     await page.getByRole('button', { name: 'Integrations', exact: true }).click()
     const cloudBoundary = page.locator('.cloud-demo-boundary')
     await expect(cloudBoundary).toBeVisible()
@@ -729,7 +742,7 @@ test.describe('Authenticated cloud workspace', () => {
     await page.route('**/api/memory/operations?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, operations: [] }) }))
 
     await page.goto('/')
-    await navButton(page, 'Settings').click()
+    await openModule(page, 'Settings')
     await page.getByRole('button', { name: 'Integrations', exact: true }).click()
     const createButton = page.getByRole('button', { name: 'Create organisation' })
     await page.getByLabel('Organisation name').fill('HEILOS Support')
@@ -780,7 +793,7 @@ test.describe('Authenticated cloud workspace', () => {
     })
 
     await page.goto('/')
-    await navButton(page, 'Settings').click()
+    await openModule(page, 'Settings')
     await page.getByRole('button', { name: 'Integrations', exact: true }).click()
     await expect(page.locator('.cloud-customer-list').getByText('Customer A', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Recall memories' }).click()
