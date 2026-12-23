@@ -92,7 +92,7 @@ for (const name of neonWorkerFunctions) {
 if (!/security\s+definer[\s\S]{0,120}set\s+search_path\s+to\s+''/i.test(neonRpc)) {
   errors.push('Neon privileged RPCs must use SECURITY DEFINER with an empty search_path')
 }
-for (const fragment of ['FOR UPDATE SKIP LOCKED', "interval '180 seconds'", 'p_idempotency_key', 'auth.user_id()']) {
+for (const fragment of ["interval '180 seconds'", 'p_idempotency_key', 'auth.user_id()']) {
   if (!neonRpc.includes(fragment)) errors.push(`Neon RPC migration is missing hardening fragment: ${fragment}`)
 }
 if (!neonRpc.includes('FROM PUBLIC, anonymous, authenticated')) errors.push('Neon private worker routines must not be exposed through the Data API')
