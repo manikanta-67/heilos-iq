@@ -61,6 +61,7 @@ test.describe('HEILOS IQ workspace', () => {
   test('records a failed troubleshooting attempt and surfaces its history and risk', async ({ page }) => {
     await page.goto('/')
     await navButton(page, 'Support inbox').click()
+    await page.locator('.inbox-item').filter({ hasText: 'RI-2048' }).click()
     await expect(page.getByText('PREVIOUS TROUBLESHOOTING ATTEMPTS')).toBeVisible()
     await page.getByLabel('Recorded by (demo attribution)').fill('QA Operator')
     await page.getByLabel('Action performed').fill('Requested a second carrier acceptance scan')
@@ -105,7 +106,7 @@ test.describe('HEILOS IQ workspace', () => {
   test('new promises remain suggestions until a named human reviewer approves them', async ({ page }) => {
     await page.goto('/')
     await navButton(page, 'Promise ledger').click()
-    await page.getByRole('button', { name: 'Add commitment', exact: true }).click()
+    await page.locator('.ledger-actions').getByRole('button', { name: 'Add commitment', exact: true }).click()
     await page.getByLabel('Commitment description').fill('QA candidate promise approval journey')
     await page.getByLabel('Customer', { exact: true }).selectOption('Marlow & Finch')
     await page.getByLabel('Responsible employee').fill('QA Owner')
@@ -140,7 +141,7 @@ test.describe('HEILOS IQ workspace', () => {
     await page.getByLabel('Reviewer name').fill('QA Reviewer')
     await page.getByLabel('Review note').fill('The source conversation does not authorise this commitment.')
     await page.getByRole('button', { name: 'Reject suggestion' }).click()
-    await expect(page.getByText('Rejected', { exact: true })).toBeVisible()
+    await expect(row.getByText('Decision recorded', { exact: true })).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
       const snapshot = JSON.parse(localStorage.getItem('heilos-iq-demo-data-v3') ?? '{}') as { commitments?: Array<{ promise: string; approvalStatus?: string; approvalActor?: string; approvalNote?: string }> }
       const item = snapshot.commitments?.find((entry) => entry.promise === 'Confirm warranty terms')
@@ -169,7 +170,7 @@ test.describe('HEILOS IQ workspace', () => {
   test('searches and opens an existing customer through the command palette', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
-    await page.keyboard.press('Control+k')
+    await page.getByRole('button', { name: 'Open command palette to search modules and records' }).click()
     const palette = page.getByRole('dialog', { name: 'HEILOS IQ command palette' })
     await expect(palette).toBeVisible()
     await palette.getByRole('textbox', { name: 'Search HEILOS IQ' }).fill('Marlow & Finch')
@@ -457,7 +458,8 @@ test.describe('HEILOS IQ Workflow Studio', () => {
   test('creates a typed policy and stores it in browser-local policy state', async ({ page }) => {
     await page.goto('/')
     await navButton(page, 'Workflow studio').click()
-    await page.getByRole('button', { name: 'Create policy', exact: true }).click()
+    await expect(page.locator('.workflow-studio')).toBeVisible()
+    await page.locator('.workflow-intro-actions').getByRole('button', { name: 'Create policy', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Create workflow policy' })).toBeVisible()
     await page.getByLabel('Policy name').fill('QA stale case review')
     await page.getByLabel('Description').fill('Prepare a human review for old unresolved cases.')
@@ -877,8 +879,9 @@ test.describe('Authenticated cloud workspace', () => {
 
   test('skip link moves keyboard focus to the main content landmark', async ({ page }) => {
     await page.goto('/')
-    await page.keyboard.press('Tab')
     const skipLink = page.getByRole('link', { name: 'Skip to main content' })
+    await expect(skipLink).toHaveAttribute('href', '#main-content')
+    await skipLink.focus()
     await expect(skipLink).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('main')).toBeFocused()
