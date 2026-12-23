@@ -55,69 +55,79 @@ export async function POST(request: NextRequest) {
     const ticket = ticketResult.data as TicketRow
     if (ticket.conversation_id !== conversationId) return jsonError('CASE_CONTEXT_MISMATCH', 'The selected conversation does not belong to this case.', 400)
 
-    const conversationResult = await supabase.from('conversations')
+    // Load the current conversation, recent messages and optional historical
+    // memory in parallel. Hindsight is bounded and best-effort so a slow
+    // memory provider cannot indefinitely hold up the Gemini answer.
+    type VerifiedMemory = { id: string; type: string; text: string; sourceId: string }
+    type VerifiedMemoryRow = { id: string; created_at: string }
+    const conversationPromise = supabase.from('conversations')
       .select('id,customer_id,subject,channel,status,last_message_at')
       .eq('organisation_id', organizationId).eq('customer_id', customerId).eq('id', conversationId).maybeSingle()
-    if (conversationResult.error || !conversationResult.data) return jsonError('CONVERSATION_NOT_FOUND', 'The selected case conversation could not be verified.', 404)
-
-    const messageResult = await supabase.from('messages')
+    const messagesPromise = supabase.from('messages')
       .select('id,sender_type,body,created_at,is_internal')
       .eq('organisation_id', organizationId).eq('customer_id', customerId).eq('ticket_id', ticketId)
       .eq('conversation_id', conversationId).eq('is_internal', false)
       .order('created_at', { ascending: false }).limit(20)
-    if (messageResult.error) return jsonError('CASE_HISTORY_UNAVAILABLE', 'The authorised case history could not be loaded.', 503)
-    const recentMessages = ((messageResult.data ?? []) as MessageRow[]).reverse()
+    const memoryPromise = (async () => {
+      const recallMode = getTenantMemoryRecallMode(
+        process.env.HINDSIGHT_ENABLE_TENANT_MEMORY,
+        process.env.HINDSIGHT_API_KEY,
+      )
+      let memoryRecallStatus: 'disabled' | 'not_configured' | 'available' | 'unavailable' =
+        recallMode === 'ready' ? 'unavailable' : recallMode
+      const verifiedMemoryRows: VerifiedMemoryRow[] = []
+      const verifiedMemories: VerifiedMemory[] = []
 
-    // Historical Hindsight recall is best-effort. Current-case evidence remains
-    // authorised independently, so disabled/misconfigured memory must not stop
-    // Gemini answering from the selected case. No unverified memory is ever used.
-    // The Hindsight bank is one-per-customer and every recalled source is checked
-    // against a non-internal message in this exact organisation/customer.
-    type VerifiedMemory = { id: string; type: string; text: string; sourceId: string }
-    type VerifiedMemoryRow = { id: string; created_at: string }
-    const verifiedMemoryRows: VerifiedMemoryRow[] = []
-    const verifiedMemories: VerifiedMemory[] = []
-    const recallMode = getTenantMemoryRecallMode(
-      process.env.HINDSIGHT_ENABLE_TENANT_MEMORY,
-      process.env.HINDSIGHT_API_KEY,
-    )
-    let memoryRecallStatus: 'disabled' | 'not_configured' | 'available' | 'unavailable' =
-      recallMode === 'ready' ? 'unavailable' : recallMode
-
-    if (recallMode === 'ready') {
-      try {
-        const recalled = await recallCustomerMemories({ organisationId: organizationId, customerId, query: message })
-        const memoryCandidates = recalled.flatMap((item) => {
-          if (!item || typeof item !== 'object' || Array.isArray(item)) return []
-          const memory = item as Record<string, unknown>
-          const context = typeof memory.context === 'string' ? memory.context : ''
-          const match = context.match(/^heilos:message:([0-9a-f-]{36})$/i)
-          const sourceId = match?.[1]
-          if (!sourceId || !UUID_PATTERN.test(sourceId) || typeof memory.id !== 'string' || !memory.id.trim()
-            || memory.id.length > 160 || typeof memory.text !== 'string' || !memory.text.trim()
-            || typeof memory.type !== 'string' || !['world', 'experience', 'observation'].includes(memory.type)) return []
-          return [{ id: memory.id, type: memory.type, text: memory.text.slice(0, 1_500), sourceId }]
-        }).slice(0, 20)
-        const memorySourceIds = [...new Set(memoryCandidates.map((item) => item.sourceId))]
-        if (memorySourceIds.length) {
-          const verification = await supabase.from('messages').select('id,created_at')
-            .eq('organisation_id', organizationId).eq('customer_id', customerId)
-            .eq('is_internal', false).in('id', memorySourceIds)
-          if (verification.error) throw new Error('HINDSIGHT_PROVENANCE_UNAVAILABLE')
-          verifiedMemoryRows.push(...((verification.data ?? []) as VerifiedMemoryRow[]))
+      if (recallMode === 'ready') {
+        try {
+          const recalled = await recallCustomerMemories({
+            organisationId: organizationId,
+            customerId,
+            query: message,
+            timeoutMs: 5_000,
+          })
+          const memoryCandidates = recalled.flatMap((item) => {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return []
+            const memory = item as Record<string, unknown>
+            const context = typeof memory.context === 'string' ? memory.context : ''
+            const match = context.match(/^heilos:message:([0-9a-f-]{36})$/i)
+            const sourceId = match?.[1]
+            if (!sourceId || !UUID_PATTERN.test(sourceId) || typeof memory.id !== 'string' || !memory.id.trim()
+              || memory.id.length > 160 || typeof memory.text !== 'string' || !memory.text.trim()
+              || typeof memory.type !== 'string' || !['world', 'experience', 'observation'].includes(memory.type)) return []
+            return [{ id: memory.id, type: memory.type, text: memory.text.slice(0, 1_500), sourceId }]
+          }).slice(0, 20)
+          const memorySourceIds = [...new Set(memoryCandidates.map((item) => item.sourceId))]
+          if (memorySourceIds.length) {
+            const verification = await supabase.from('messages').select('id,created_at')
+              .eq('organisation_id', organizationId).eq('customer_id', customerId)
+              .eq('is_internal', false).in('id', memorySourceIds)
+            if (verification.error) throw new Error('HINDSIGHT_PROVENANCE_UNAVAILABLE')
+            verifiedMemoryRows.push(...((verification.data ?? []) as VerifiedMemoryRow[]))
+          }
+          const verifiedMemoryIds = new Set(verifiedMemoryRows.map((row) => row.id))
+          verifiedMemories.push(...memoryCandidates.filter((item) => verifiedMemoryIds.has(item.sourceId)))
+          memoryRecallStatus = 'available'
+        } catch (cause) {
+          // Never log customer text, memory content, identifiers or credentials.
+          console.warn(`[HEILOS RecallIQ] Historical memory recall skipped (${getSafeHindsightRecallErrorCode(cause)}).`)
+          memoryRecallStatus = 'unavailable'
         }
-        const verifiedMemoryIds = new Set(verifiedMemoryRows.map((row) => row.id))
-        verifiedMemories.push(...memoryCandidates.filter((item) => verifiedMemoryIds.has(item.sourceId)))
-        memoryRecallStatus = 'available'
-      } catch (cause) {
-        // Log only an allowlisted category; never log the customer prompt,
-        // provider response, identifiers, or credentials.
-        console.warn(`[HEILOS RecallIQ] Historical memory recall skipped (${getSafeHindsightRecallErrorCode(cause)}).`)
-        memoryRecallStatus = 'unavailable'
       }
-    }
 
-    const verifiedMemoryIds = new Set(verifiedMemoryRows.map((row) => row.id))
+      return { memoryRecallStatus, verifiedMemoryRows, verifiedMemories }
+    })()
+
+    const [conversationResult, messageResult, memoryContext] = await Promise.all([
+      conversationPromise,
+      messagesPromise,
+      memoryPromise,
+    ])
+    if (conversationResult.error || !conversationResult.data) return jsonError('CONVERSATION_NOT_FOUND', 'The selected case conversation could not be verified.', 404)
+    if (messageResult.error) return jsonError('CASE_HISTORY_UNAVAILABLE', 'The authorised case history could not be loaded.', 503)
+
+    const recentMessages = ((messageResult.data ?? []) as MessageRow[]).reverse()
+    const { memoryRecallStatus, verifiedMemoryRows, verifiedMemories } = memoryContext
     const ticketRef = `RI-${String(ticket.ticket_number).padStart(5, '0')}`
     const evidenceLabels = new Map<string, string>([[ticket.id, `Case ${ticketRef}: ${ticket.subject}`]])
     for (const row of recentMessages) evidenceLabels.set(row.id, `Case message · ${formatEvidenceTime(row.created_at)}`)
