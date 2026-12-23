@@ -15,6 +15,7 @@ const includes = (file, snippets) => {
 }
 
 const routes = [
+  'app/api/health/route.ts',
   'app/api/auth/session/route.ts', 'app/api/auth/sign-in/route.ts', 'app/api/auth/sign-up/route.ts',
   'app/api/auth/sign-out/route.ts', 'app/api/cloud/status/route.ts', 'app/api/organizations/route.ts',
   'app/api/customers/route.ts', 'app/api/cases/route.ts', 'app/api/interactions/route.ts', 'app/api/assistant/chat/route.ts',
