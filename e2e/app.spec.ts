@@ -141,7 +141,9 @@ test.describe('HEILOS IQ workspace', () => {
     await page.getByLabel('Reviewer name').fill('QA Reviewer')
     await page.getByLabel('Review note').fill('The source conversation does not authorise this commitment.')
     await page.getByRole('button', { name: 'Reject suggestion' }).click()
-    await expect(row.getByText('Decision recorded', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'All commitments', exact: true }).click()
+    const rejectedRow = page.getByRole('row').filter({ hasText: 'Confirm warranty terms' })
+    await expect(rejectedRow.getByText('Decision recorded', { exact: true })).toBeVisible()
     await expect.poll(async () => page.evaluate(() => {
       const snapshot = JSON.parse(localStorage.getItem('heilos-iq-demo-data-v3') ?? '{}') as { commitments?: Array<{ promise: string; approvalStatus?: string; approvalActor?: string; approvalNote?: string }> }
       const item = snapshot.commitments?.find((entry) => entry.promise === 'Confirm warranty terms')
