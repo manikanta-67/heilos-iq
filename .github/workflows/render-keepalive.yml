@@ -1,6 +1,10 @@
 name: Keep HEILOS IQ warm
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/render-keepalive.yml"
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
