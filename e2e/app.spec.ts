@@ -867,7 +867,7 @@ test.describe('Authenticated cloud workspace', () => {
     await menu.click()
     await expect(menu).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByRole('dialog', { name: 'Workspace sidebar' })).toBeVisible()
-    const analytics = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Analytics', exact: true })
+    const analytics = navButton(page, 'Analytics')
     await analytics.click()
     await expect(page.locator('#module-title')).toHaveText('Analytics')
     await expect(menu).toHaveAttribute('aria-expanded', 'false')
