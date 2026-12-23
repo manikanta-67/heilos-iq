@@ -76,7 +76,7 @@ async function createGroundedResponseForModel(context: JsonRecord, apiKey: strin
       method: 'POST',
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(25_000),
       headers: {
         'x-goog-api-key': apiKey,
         'Content-Type': 'application/json',
@@ -163,7 +163,7 @@ export async function createGroundedResponse(context: JsonRecord) {
   let lastError: unknown
 
   for (const selectedModel of models) {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         return await createGroundedResponseForModel(context, apiKey, selectedModel)
       } catch (error) {
@@ -174,7 +174,7 @@ export async function createGroundedResponse(context: JsonRecord) {
           && ['GEMINI_RATE_LIMITED', 'GEMINI_MODEL_UNAVAILABLE'].includes(error.code)
         if (tryFallback) break
         if (!retryable) throw error
-        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1_000 * (2 ** attempt)))
+        if (attempt < 1) await new Promise((resolve) => setTimeout(resolve, 350))
       }
     }
   }
